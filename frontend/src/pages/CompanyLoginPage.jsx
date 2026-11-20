@@ -17,7 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { authApi, companyAuthApi } from '../api/client';
 
 export default function CompanyLoginPage() {
-  const { user, login } = useAuth('company');
+  const { user, login, logout } = useAuth('company');
   const navigate = useNavigate();
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
@@ -103,8 +103,23 @@ export default function CompanyLoginPage() {
     return () => clearInterval(timer);
   }, [resendCountdown]);
 
-  const targetSlug = slug || user?.company?.slug || user?.company_slug;
-  if (user) return <Navigate to={targetSlug ? `/${targetSlug}` : '/company'} replace />;
+  // If user is already holding a session of a different company, clear it so they can sign in to this company
+  useEffect(() => {
+    if (slug && user) {
+      const activeUserSlug = user?.company?.slug || user?.company_slug;
+      if (activeUserSlug && slug.toLowerCase() !== activeUserSlug.toLowerCase()) {
+        logout();
+      }
+    }
+  }, [slug, user, logout]);
+
+  const activeUserSlug = user?.company?.slug || user?.company_slug;
+  const isMismatch = Boolean(slug && activeUserSlug && slug.toLowerCase() !== activeUserSlug.toLowerCase());
+
+  if (user && !isMismatch) {
+    const targetSlug = slug || activeUserSlug;
+    return <Navigate to={targetSlug ? `/${targetSlug}` : '/company'} replace />;
+  }
 
   // Submit standard login
   async function handleSubmit(e) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { adminWabaApi, companiesApi } from '../api/client';
+import WhatsappTemplateFormModal from '../components/WhatsappTemplateFormModal';
 import {
   MessageSquare,
   ShieldCheck,
@@ -20,10 +21,12 @@ import {
   Search,
   DollarSign,
   UserCheck,
+  Trash2,
+  Eye,
 } from 'lucide-react';
 
 export default function AdminWabaPage() {
-  const [activeTab, setActiveTab] = useState('requests'); // 'requests', 'accounts', 'recharges'
+  const [activeTab, setActiveTab] = useState('requests'); // 'requests', 'accounts', 'templates', 'recharges'
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
   const [hasResellerKey, setHasResellerKey] = useState(false);
@@ -31,6 +34,7 @@ export default function AdminWabaPage() {
   const [accounts, setAccounts] = useState([]);
   const [recharges, setRecharges] = useState([]);
   const [companies, setCompanies] = useState([]);
+  const [templates, setTemplates] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Notifications / feedback
@@ -43,6 +47,7 @@ export default function AdminWabaPage() {
   const [showRechargeModal, setShowRechargeModal] = useState(false);
   const [showExpiryModal, setShowExpiryModal] = useState(false);
   const [showCredentialsModal, setShowCredentialsModal] = useState(false);
+  const [showAddTemplateModal, setShowAddTemplateModal] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState(null);
   const [modalBusy, setModalBusy] = useState(false);
 
@@ -83,12 +88,13 @@ export default function AdminWabaPage() {
     setLoading(true);
     setActionErrorMsg('');
     try {
-      const [overviewRes, reqRes, accRes, recRes, compRes] = await Promise.all([
+      const [overviewRes, reqRes, accRes, recRes, compRes, tplRes] = await Promise.all([
         adminWabaApi.overview(),
         adminWabaApi.requests(),
         adminWabaApi.accounts(),
         adminWabaApi.recharges(),
         companiesApi.list(),
+        adminWabaApi.getTemplates().catch(() => ({ templates: [] })),
       ]);
 
       setStats(overviewRes.stats);
@@ -97,12 +103,31 @@ export default function AdminWabaPage() {
       setAccounts(accRes.accounts || []);
       setRecharges(recRes.recharges || []);
       setCompanies(compRes.companies || []);
+      setTemplates(tplRes?.templates || []);
     } catch (err) {
       console.error('Failed to load admin WABA data:', err);
       setActionErrorMsg(err.message || 'Failed to load WABA Reseller data');
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleDeleteTemplate(id, name) {
+    if (!window.confirm(`Are you sure you want to delete template '${name}'?`)) return;
+    try {
+      await adminWabaApi.deleteTemplate(id);
+      setActionSuccessMsg(`Template '${name}' deleted successfully.`);
+      const tRes = await adminWabaApi.getTemplates();
+      setTemplates(tRes.templates || []);
+    } catch (err) {
+      setActionErrorMsg(err.message || 'Failed to delete template');
+    }
+  }
+
+  async function handleTemplateCreated(newTpl) {
+    setActionSuccessMsg(`WhatsApp Template '${newTpl?.name || ''}' submitted successfully for Meta approval.`);
+    const tRes = await adminWabaApi.getTemplates();
+    setTemplates(tRes.templates || []);
   }
 
   useEffect(() => {
@@ -285,6 +310,18 @@ export default function AdminWabaPage() {
     );
   }, [accounts, searchQuery]);
 
+  const filteredTemplates = useMemo(() => {
+    if (!searchQuery.trim()) return templates;
+    const q = searchQuery.toLowerCase();
+    return templates.filter(
+      (t) =>
+        t.name?.toLowerCase().includes(q) ||
+        t.category?.toLowerCase().includes(q) ||
+        t.language?.toLowerCase().includes(q) ||
+        t.body_text?.toLowerCase().includes(q)
+    );
+  }, [templates, searchQuery]);
+
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: '10px' }}>
@@ -380,7 +417,7 @@ export default function AdminWabaPage() {
             </span>
           </div>
           <p style={{ margin: '4px 0 0 0', color: '#6B7280', fontSize: '13.5px' }}>
-            Provision client WABA accounts, manage message credits, update validity, and oversee Meta template migrations.
+            Create and manage client WhatsApp Business accounts, add credits, set expiry dates, and manage templates.
           </p>
         </div>
 
@@ -405,6 +442,29 @@ export default function AdminWabaPage() {
           >
             <RefreshCw size={15} />
             <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAddTemplateModal(true)}
+            style={{
+              height: '40px',
+              padding: '0 16px',
+              borderRadius: '12px',
+              border: '1.5px solid #07A96A',
+              backgroundColor: '#FFFFFF',
+              color: '#07A96A',
+              fontSize: '13.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 1px 2px rgba(16, 24, 40, 0.04)',
+            }}
+          >
+            <Plus size={16} />
+            <span>Add Template</span>
           </button>
 
           <button
@@ -528,6 +588,7 @@ export default function AdminWabaPage() {
           {[
             { id: 'requests', label: 'Activation Requests', count: requests.filter((r) => r.status === 'pending').length },
             { id: 'accounts', label: 'All WABA Accounts', count: accounts.length },
+            { id: 'templates', label: 'WhatsApp Templates', count: templates.length },
             { id: 'recharges', label: 'Recharge Logs', count: recharges.length },
           ].map((tab) => (
             <button
@@ -704,7 +765,7 @@ export default function AdminWabaPage() {
                             }}
                           >
                             <UserCheck size={13} />
-                            <span>Provision Account</span>
+                            <span>Create WABA Account</span>
                           </button>
                         ) : (
                           <span style={{ fontSize: '12px', color: '#16A34A', fontWeight: 700 }}>
@@ -726,7 +787,7 @@ export default function AdminWabaPage() {
         <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E6E9EE', overflow: 'hidden', boxShadow: '0 1px 3px rgba(16,24,40,0.02)' }}>
           <div style={{ padding: '14px 20px', borderBottom: '1px solid #E6E9EE', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#F9FAFB' }}>
             <h3 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#6B7280', margin: 0 }}>
-              Provisioned Client WABA Accounts
+              Connected Client WABA Accounts
             </h3>
             <span style={{ fontSize: '12.5px', color: '#6B7280' }}>
               Showing {filteredAccounts.length} account(s)
@@ -762,7 +823,7 @@ export default function AdminWabaPage() {
                 {filteredAccounts.length === 0 ? (
                   <tr>
                     <td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>
-                      No active WABA accounts yet. Click "Create User Account" to provision one.
+                      No active WABA accounts yet. Click "Create Account" to set one up.
                     </td>
                   </tr>
                 ) : (
@@ -1004,6 +1065,257 @@ export default function AdminWabaPage() {
         </div>
       )}
 
+      {/* 4D. TAB 4: WhatsApp Templates */}
+      {activeTab === 'templates' && (
+        <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E9EE', borderRadius: '18px', padding: '24px', boxShadow: '0 1px 2px rgba(16,24,40,0.04)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
+            <div>
+              <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#111827', margin: 0 }}>
+                WhatsApp Approved & Custom Templates
+              </h2>
+              <p style={{ margin: '3px 0 0', fontSize: '13px', color: '#6B7280' }}>
+                Create, inspect, and sync Meta HSM templates for broadcasts, automated reminders, and onboarding workflows.
+              </p>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <span style={{ fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>
+                Showing {filteredTemplates.length} template(s)
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAddTemplateModal(true)}
+                style={{
+                  height: '38px',
+                  padding: '0 16px',
+                  borderRadius: '10px',
+                  backgroundColor: '#07A96A',
+                  border: 'none',
+                  color: '#FFFFFF',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: '0 1px 2px rgba(7, 169, 106, 0.25)',
+                }}
+              >
+                <Plus size={15} />
+                <span>Add Template</span>
+              </button>
+            </div>
+          </div>
+
+          <div style={{ overflowX: 'auto', border: '1px solid #E5E7EB', borderRadius: '12px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+              <thead style={{ backgroundColor: '#F9FAFB', borderBottom: '1px solid #E5E7EB', color: '#4B5563', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                <tr>
+                  <th style={{ padding: '12px 16px' }}>TEMPLATE NAME</th>
+                  <th style={{ padding: '12px 16px' }}>CATEGORY</th>
+                  <th style={{ padding: '12px 16px' }}>LANGUAGE</th>
+                  <th style={{ padding: '12px 16px', minWidth: '260px' }}>HEADER / BODY CONTENT</th>
+                  <th style={{ padding: '12px 16px' }}>BUTTONS</th>
+                  <th style={{ padding: '12px 16px' }}>META STATUS</th>
+                  <th style={{ padding: '12px 16px' }}>CREATED</th>
+                  <th style={{ padding: '12px 16px', textAlign: 'right' }}>ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTemplates.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} style={{ textAlign: 'center', padding: '48px 16px', color: '#6B7280' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9CA3AF' }}>
+                          <MessageSquare size={22} />
+                        </div>
+                        <div style={{ fontWeight: 700, color: '#111827', fontSize: '15px' }}>
+                          No WhatsApp Templates Found
+                        </div>
+                        <div style={{ fontSize: '13px', color: '#6B7280', maxWidth: '420px', textAlign: 'center' }}>
+                          {searchQuery ? 'No templates matched your search query.' : 'Click "Add Template" to create a new HSM message template matching Meta specifications.'}
+                        </div>
+                        {!searchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAddTemplateModal(true)}
+                            style={{
+                              marginTop: '8px',
+                              padding: '8px 18px',
+                              borderRadius: '8px',
+                              backgroundColor: '#07A96A',
+                              color: '#FFFFFF',
+                              fontWeight: 700,
+                              fontSize: '13px',
+                              border: 'none',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                            }}
+                          >
+                            <Plus size={14} />
+                            <span>Add Your First Template</span>
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTemplates.map((t) => {
+                    const status = (t.status || 'PENDING').toUpperCase();
+                    const statusBg = status === 'APPROVED' ? '#E8F7EE' : status === 'REJECTED' ? '#FEECEC' : '#FEF7E1';
+                    const statusColor = status === 'APPROVED' ? '#16A34A' : status === 'REJECTED' ? '#DC2626' : '#A16207';
+                    const catBg = t.category === 'MARKETING' ? '#F3E8FF' : t.category === 'UTILITY' ? '#EFF6FF' : '#FEF3C7';
+                    const catColor = t.category === 'MARKETING' ? '#7E22CE' : t.category === 'UTILITY' ? '#1D4ED8' : '#B45309';
+
+                    let parsedButtons = [];
+                    try {
+                      if (t.buttons) {
+                        parsedButtons = typeof t.buttons === 'string' ? JSON.parse(t.buttons) : t.buttons;
+                      }
+                    } catch (e) {
+                      parsedButtons = [];
+                    }
+
+                    return (
+                      <tr key={t.id || t.name} style={{ borderBottom: '1px solid #F3F4F6' }}>
+                        <td style={{ padding: '12px 16px' }}>
+                          <div style={{ fontWeight: 800, color: '#111827', fontFamily: 'monospace', fontSize: '13px' }}>
+                            {t.name}
+                          </div>
+                          {t.validity_hours && (
+                            <div style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '2px' }}>
+                              Validity: {t.validity_hours}h
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ padding: '12px 16px' }}>
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              backgroundColor: catBg,
+                              color: catColor,
+                            }}
+                          >
+                            {t.category || 'MARKETING'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 16px' }}>
+                          <span
+                            style={{
+                              fontSize: '11.5px',
+                              fontWeight: 600,
+                              padding: '2px 7px',
+                              borderRadius: '4px',
+                              backgroundColor: '#F3F4F6',
+                              color: '#374151',
+                            }}
+                          >
+                            {t.language || 'en'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 16px', maxWidth: '340px' }}>
+                          {t.header_type && t.header_type !== 'none' && (
+                            <div style={{ fontSize: '11px', fontWeight: 700, color: '#07A96A', marginBottom: '2px' }}>
+                              [{t.header_type.toUpperCase()}{t.header_text ? `: ${t.header_text}` : ''}]
+                            </div>
+                          )}
+                          <div
+                            style={{
+                              fontSize: '12.5px',
+                              color: '#374151',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              lineHeight: '1.4',
+                              whiteSpace: 'pre-wrap',
+                            }}
+                          >
+                            {t.body_text || '—'}
+                          </div>
+                          {t.footer_text && (
+                            <div style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '3px', fontStyle: 'italic' }}>
+                              {t.footer_text}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ padding: '12px 16px' }}>
+                          {Array.isArray(parsedButtons) && parsedButtons.length > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                              {parsedButtons.map((btn, bidx) => (
+                                <span
+                                  key={bidx}
+                                  style={{
+                                    fontSize: '11px',
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    backgroundColor: '#EFF6FF',
+                                    color: '#2563EB',
+                                    fontWeight: 600,
+                                    display: 'inline-block',
+                                  }}
+                                >
+                                  {btn.text || btn.url || btn.phone_number || `Button ${bidx + 1}`}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span style={{ color: '#9CA3AF', fontSize: '12px' }}>None</span>
+                          )}
+                        </td>
+                        <td style={{ padding: '12px 16px' }}>
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              padding: '3px 8px',
+                              borderRadius: '9999px',
+                              backgroundColor: statusBg,
+                              color: statusColor,
+                            }}
+                          >
+                            ● {status}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 16px', color: '#6B7280', fontSize: '12px', fontVariantNumeric: 'tabular-nums' }}>
+                          {t.created_at ? new Date(t.created_at).toLocaleDateString('en-IN') : '—'}
+                        </td>
+                        <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTemplate(t.id, t.name)}
+                            title="Delete Template"
+                            style={{
+                              height: '30px',
+                              width: '30px',
+                              borderRadius: '6px',
+                              border: '1px solid #FEE2E2',
+                              backgroundColor: '#FEF2F2',
+                              color: '#DC2626',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* MODAL 1: Create User Account (CDC Panel) */}
       {showCreateModal && (
         <div
@@ -1042,7 +1354,7 @@ export default function AdminWabaPage() {
                   Create WABA User Account (CDC Gateway)
                 </h3>
                 <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#6B7280' }}>
-                  Registers tenant in Pinbot CDC, sets conversation tariffs, and assigns live credentials.
+                  Sets up WhatsApp account for the company, assigns live credentials and message credits.
                 </p>
               </div>
               <button
@@ -1168,7 +1480,7 @@ export default function AdminWabaPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. 12542351561"
+                      placeholder="Enter WABA account ID"
                       value={createForm.waba_id}
                       onChange={(e) => setCreateForm({ ...createForm, waba_id: e.target.value })}
                       className="sa-form-input"
@@ -1179,7 +1491,7 @@ export default function AdminWabaPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. 9177769654"
+                      placeholder="Enter phone with country code (e.g. 91XXXXXXXXXX)"
                       value={createForm.waba_number}
                       onChange={(e) => setCreateForm({ ...createForm, waba_number: e.target.value })}
                       className="sa-form-input"
@@ -1322,7 +1634,7 @@ export default function AdminWabaPage() {
                   }}
                 >
                   {modalBusy ? <RefreshCw size={14} className="spin" /> : <UserCheck size={14} />}
-                  <span>Provision Account</span>
+                  <span>Create Account</span>
                 </button>
               </div>
             </form>
@@ -1585,7 +1897,7 @@ export default function AdminWabaPage() {
                 WABA User Account Created!
               </h3>
               <p style={{ fontSize: '13px', color: '#6B7280', margin: '4px 0 0' }}>
-                The account was provisioned in Pinbot CDC and linked to the tenant company.
+                The WhatsApp account was created and linked to the company.
               </p>
             </div>
 
@@ -1655,6 +1967,14 @@ export default function AdminWabaPage() {
           </div>
         </div>
       )}
+
+      {/* MODAL 5: Add WhatsApp Template (Meta HSM 1:1 Flow) */}
+      <WhatsappTemplateFormModal
+        isOpen={showAddTemplateModal}
+        onClose={() => setShowAddTemplateModal(false)}
+        onSaveSuccess={handleTemplateCreated}
+        apiSaveFunction={adminWabaApi.createTemplate}
+      />
     </div>
   );
 }

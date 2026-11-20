@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { companyPortalApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import WhatsappTemplatePageView from '../components/WhatsappTemplatePageView';
 import {
   MessageSquare,
   Zap,
@@ -22,9 +23,11 @@ import {
   ExternalLink,
   Copy,
   Check,
+  CheckCheck,
   ChevronDown,
   Eye,
   Radio,
+  Trash2,
   Sliders,
   DollarSign,
   UserCheck,
@@ -263,21 +266,21 @@ function TodayStatisticsColumnChart({ submitted = 0, sent = 0, delivered = 0, fa
 
 // Pre-approved live WhatsApp templates with complete text bodies
 const TEMPLATE_TEXT_MAP = {
-  greetings: 'Hello! 👋 Welcome to SurfSync Infotech Pvt. Ltd.\n\nThank you for contacting us. Please let us know how we can help you, and our team will get back to you shortly.',
-  follow_up: 'Hello {{1}}, following up on our recent conversation regarding {{2}}. Let us know how we can assist you further!',
-  welcome: 'Hello {{1}}, thank you for reaching out to SurfSync Infotech!',
-  testing: 'This is a test notification template for user {{1}}. Confirmed operational.',
-  services: 'Explore our full suite of professional IT services, custom development, and digital marketing consulting.',
-  products: 'Discover our wide range of business software products and enterprise solutions.',
-  main_menu: 'Please select an option below to explore our services, products, or career opportunities.\nButtons: Explore Services | Explore our Products | Explore career with us',
-  website_mobile_app_development: 'Build next-gen web applications and iOS/Android mobile apps engineered for high performance.',
-  custom_software: 'Need tailored business software? Our team designs and builds customized enterprise platforms.',
-  cloud_devops_solutions: 'Streamline your infrastructure with end-to-end Cloud migration, CI/CD pipelines, and DevOps consulting.',
-  ai_automation_solutions: 'Accelerate your business with our AI-powered automation workflows and robotic process pipelines.',
-  career_opportunities: 'Explore exciting career opportunities with us at SurfSync Infotech. Send us your resume today!',
-  career: 'Explore exciting career opportunities with us at SurfSync Infotech. Send us your resume today!',
-  swagat_cube: 'Experience our innovative Swagat Cube solutions tailored for modern business environments.',
-  hemo: 'Greetings from SurfSync Infotech. Check out our latest hemoglobin diagnostic and health monitoring suite.'
+  greetings: 'Hello! 👋 Welcome to SurfSync Infotech Pvt. Ltd.\n\nThank you for contacting us. We have received your inquiry.\n\nPlease let us know how our team can help you today, and an executive will get back to you shortly.\n\nWebsite: https://surfsyncinfotech.in\nEmail: contact@surfsyncinfotech.in',
+  follow_up: 'Hello {{1}},\n\nGreetings from SurfSync Infotech Pvt. Ltd. .\nI am reaching out to share a quick update regarding {{2}}.\n\nOur team has reviewed your requirements and prepared all the necessary details to help you move forward smoothly.\n\nPlease let us know if you have sometime to connect with our team so we can assist you accordingly.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.\n₹23,749–₹47,499\n• AI Workflow Automation: ₹9,499–₹23,749 per workflow\n• Custom AI Integration: Starting at ₹33,249\n\n✅ 24/7 automated customer support\n✅ Lead capture and follow-up automation\n✅ WhatsApp messaging and CRM integration',
+  welcome: 'Hello {{1}},\n\nWelcome to SurfSync Infotech Pvt. Ltd. .\nThank you for reaching out to us. We are delighted to assist you with our next-generation digital and automation solutions.\n\nOur Core Specializations:\n• Official WhatsApp Business API & Chatbot Solutions\n• AI Workflow Automation & CRM Ingestion Pipelines\n• Enterprise Web & Mobile App Development\n• Cloud DevOps, Server Hardening & Infrastructure\n\nPlease reply directly to this message with your requirements, and our team will get in touch shortly.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.\n🌐 https://surfsyncinfotech.in',
+  testing: 'This is an automated test message from SurfSync Infotech WhatsApp API Gateway for user {{1}}. Confirmed operational.',
+  services: 'Hello,\n\nWelcome to SurfSync Infotech — Your trusted end-to-end IT & Technology Partner.\n\nOur Core Services:\n• Custom Software & Web/Mobile App Development\n• WhatsApp Business API (WABA) & Chatbot Integration\n• Cloud DevOps & Server Infrastructure Management\n• AI Workflow Automation & Digital Transformation\n\nReply to this chat to connect with our senior consultant.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
+  products: 'Hello,\n\nDiscover our enterprise product portfolio at SurfSync Infotech Pvt. Ltd. .\n\nOur Platforms:\n• PatronPing Sales CRM: Multi-Channel Lead Management & Automation\n• Swagat Suite: Smart Visitor & Facility Reception System\n• SurfSync HRMS: Enterprise Workforce & Automated Payroll\n• AI FlowSync: Conversational AI & WhatsApp Automation\n\nReply to this message to get our detailed product brochure and pricing matrix.\n\nBest regards,\nProduct Strategy Team\nSurfSync Infotech Pvt. Ltd.',
+  main_menu: 'Hello! Please select an option below to explore our services, products, or career opportunities.\n\nButtons:\n1. Explore Services\n2. Explore Products\n3. Career with Us',
+  website_mobile_app_development: 'Hello,\n\nBuild world-class digital products with SurfSync Infotech\'s Web & Mobile App Development team.\n\nOur Tech Stack:\n• High-performance React, Next.js & Vue frontends\n• Scalable Node.js, Python & Golang backend services\n• Native & Cross-Platform iOS / Android Apps (Flutter, React Native)\n• UI/UX Design & Rapid Prototyping\n\nReply to this message to schedule a scoping session.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
+  custom_software: 'Hello,\n\nNeed tailored software built specifically for your unique business workflows?\n\nSurfSync Infotech delivers custom enterprise software engineering:\n• Custom ERP, Billing & Inventory Management\n• Third-Party API Integrations & Microservice Hubs\n• Legacy System Migration & Database Optimization\n• Dedicated Engineering Pods\n\nLet\'s discuss your architectural requirements today.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.',
+  cloud_devops_solutions: 'Hello,\n\nTransform and secure your infrastructure with Cloud & DevOps Solutions by SurfSync Infotech.\n\nOur Capabilities:\n• End-to-End Cloud Migration (AWS, Google Cloud, Azure)\n• Kubernetes, Docker Microservices & Autoscaling\n• Zero-Downtime Automated CI/CD Deployment Pipelines\n• 24/7 Security Auditing, Monitoring & Backup Solutions\n\nSchedule a consultation with our senior cloud architects today.\n\nBest regards,\nCloud & DevOps Team\nSurfSync Infotech Pvt. Ltd.',
+  ai_automation_solutions: 'Hello,\n\nAccelerate your operational efficiency with AI Automation Solutions by SurfSync Infotech.\n\nWhat We Deliver:\n• 24/7 AI-Powered WhatsApp Customer Support\n• Intelligent Lead Ingestion & Real-Time CRM Assignment\n• Automated Invoice Processing, OCR & Document Parsing\n• Predictive Pipeline & Customer Sentiment Analytics\n\nPricing Overview:\n• AI Workflow Automation: ₹9,499–₹23,749 per workflow\n• Custom AI Integration: Starting at ₹33,249\n\nReply to this chat to schedule your complimentary strategy consultation.\n\nBest regards,\nAI Solutions Division\nSurfSync Infotech Pvt. Ltd.',
+  career_opportunities: 'Hello,\n\nExplore exciting career opportunities with SurfSync Infotech Pvt. Ltd. .\n\nWe are actively hiring for:\n• Full Stack Software Engineers (React, Node.js, Python)\n• Cloud DevOps & Infrastructure Specialists\n• WhatsApp API & AI Chatbot Developers\n• Business Development & Client Success Managers\n\nIf you are passionate about building next-gen software, send your resume to hr@surfsyncinfotech.in or reply directly to this message.\n\nBest regards,\nHuman Resources Team\nSurfSync Infotech Pvt. Ltd.',
+  career: 'Hello,\n\nExplore exciting career opportunities with SurfSync Infotech Pvt. Ltd. .\n\nWe are actively hiring for:\n• Full Stack Software Engineers (React, Node.js, Python)\n• Cloud DevOps & Infrastructure Specialists\n• WhatsApp API & AI Chatbot Developers\n• Business Development & Client Success Managers\n\nIf you are passionate about building next-gen software, send your resume to hr@surfsyncinfotech.in or reply directly to this message.\n\nBest regards,\nHuman Resources Team\nSurfSync Infotech Pvt. Ltd.',
+  swagat_suite: 'Greetings from SurfSync Infotech Pvt. Ltd. .\n\nDiscover Swagat Suite — The intelligent visitor management & smart reception automation system designed for corporate offices and facilities.\n\nHighlights:\n• Touchless QR-Code Visitor Check-in & Badge Printing\n• Instant WhatsApp & SMS Host Notifications\n• Digital NDA Signing & ID Verification\n• Detailed Analytics, Logs & Security Compliance\n\nReply to this message to request a 14-day free pilot for your premises.\n\nBest regards,\nSwagat Suite Team\nSurfSync Infotech Pvt. Ltd.',
+  hrms: 'Greetings from SurfSync Infotech Pvt. Ltd. .\n\nIntroducing the SurfSync Next-Gen HRMS Suite — Comprehensive human resource & payroll automation built for modern enterprises.\n\nKey Modules:\n• Real-time Biometric & Mobile Attendance Tracking\n• Automated Payroll Generation, Tax & Compliance\n• Employee Self-Service (ESS) Portal & Leave Management\n• Performance Analytics & Appraisal Reviews\n\nConnect with our product specialist today for a live interactive demo.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
 };
 
 function resolveMessageText(m, templatesList = [], contactName = '') {
@@ -471,10 +474,6 @@ export default function CompanyWabaPage() {
           companyPortalApi.wabaConversations().then((r) => {
             const list = r.conversations || [];
             setConversations(list);
-            if (list.length > 0) {
-              setSelectedContact(list[0]);
-              loadContactMessages(list[0].phone);
-            }
           }).catch(() => {}),
         ]);
       }
@@ -1140,11 +1139,11 @@ export default function CompanyWabaPage() {
                   fontWeight: '800',
                 }}
               >
-                S
+                {(account?.username || 'W')[0].toUpperCase()}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1 }}>
                 <span style={{ fontSize: '0.76rem', fontWeight: '700', color: '#111827', maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  SurfSyncInfotec...
+                  {account?.username || 'WABA Account'}
                 </span>
                 <span style={{ fontSize: '0.64rem', color: '#6B7280' }}>WABA Account</span>
               </div>
@@ -1292,7 +1291,7 @@ export default function CompanyWabaPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. SurfSyncInfotech3543Wapp"
+                  placeholder="Enter Username / Account ID"
                   value={existingForm.username}
                   onChange={(e) => setExistingForm({ ...existingForm, username: e.target.value })}
                   style={{
@@ -1344,7 +1343,7 @@ export default function CompanyWabaPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. 9177769654"
+                    placeholder="Enter WABA phone number"
                     value={existingForm.waba_number}
                     onChange={(e) => setExistingForm({ ...existingForm, waba_number: e.target.value })}
                     style={{
@@ -1366,7 +1365,7 @@ export default function CompanyWabaPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. 12542351561"
+                    placeholder="Enter WABA account ID"
                     value={existingForm.waba_id}
                     onChange={(e) => setExistingForm({ ...existingForm, waba_id: e.target.value })}
                     style={{
@@ -2219,42 +2218,66 @@ export default function CompanyWabaPage() {
           {/* ----------------- SUB-VIEW: WHATSAPP (TEMPLATES, QUALITY, MMLITE, RECHARGES, CREATIVE) ----------------- */}
           {activeTab === 'whatsapp' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', padding: '10px 16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <MessageSquare size={16} color="#07A96A" />
-                  <strong style={{ fontSize: '0.88rem', color: '#0f172a', textTransform: 'capitalize' }}>
-                    Whatsapp / {whatsappSubTab.replace('_', ' ')}
-                  </strong>
-                </div>
-                {whatsappSubTab === 'templates' && (
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        companyPortalApi.wabaTemplates().then(r => setTemplates(r.templates || []));
-                        setActionSuccessMsg('Templates synchronized with Meta Cloud API!');
-                        setTimeout(() => setActionSuccessMsg(''), 3000);
-                      }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        padding: '6px 12px',
-                        backgroundColor: '#fff',
-                        color: '#0f172a',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        fontSize: '0.78rem',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <RefreshCw size={13} />
-                      <span>Sync Meta Templates</span>
-                    </button>
+              {whatsappSubTab !== 'create_template' && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', padding: '10px 16px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <MessageSquare size={16} color="#F68713" />
+                    <strong style={{ fontSize: '0.88rem', color: '#0f172a', textTransform: 'capitalize' }}>
+                      Whatsapp / {whatsappSubTab.replace('_', ' ')}
+                    </strong>
                   </div>
-                )}
-              </div>
+                  {whatsappSubTab === 'templates' && (
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => setWhatsappSubTab('create_template')}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '6px 14px',
+                          backgroundColor: '#F68713',
+                          color: '#FFFFFF',
+                          border: 'none',
+                          borderRadius: '6px',
+                          fontSize: '0.78rem',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          boxShadow: '0 1px 2px rgba(246, 135, 19, 0.25)',
+                        }}
+                      >
+                        <Plus size={14} />
+                        <span>Add Template</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          companyPortalApi.wabaTemplates().then(r => setTemplates(r.templates || []));
+                          setActionSuccessMsg('Templates synchronized with Meta Cloud API!');
+                          setTimeout(() => setActionSuccessMsg(''), 3000);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '6px 12px',
+                          backgroundColor: '#fff',
+                          color: '#0f172a',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '6px',
+                          fontSize: '0.78rem',
+                          fontWeight: '600',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <RefreshCw size={13} />
+                        <span>Sync Meta Templates</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* 1. Whatsapp Templates (Exact replica of waapi.surfsyncinfotech.in/whatsapp-templates) */}
               {whatsappSubTab === 'templates' && (
@@ -2402,22 +2425,24 @@ export default function CompanyWabaPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setCampTemplate('welcome');
-                          setShowCreateCampaignModal(true);
-                        }}
+                        onClick={() => setWhatsappSubTab('create_template')}
                         style={{
-                          padding: '6px 14px',
-                          backgroundColor: '#28a745',
-                          color: '#fff',
+                          padding: '6px 16px',
+                          backgroundColor: '#F68713',
+                          color: '#FFFFFF',
                           border: 'none',
-                          borderRadius: '5px',
+                          borderRadius: '6px',
                           fontSize: '0.78rem',
                           fontWeight: '700',
                           cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          boxShadow: '0 1px 2px rgba(246, 135, 19, 0.25)',
                         }}
                       >
-                        + Add new whatsapp template
+                        <Plus size={14} />
+                        <span>Add new whatsapp template</span>
                       </button>
                       <button
                         type="button"
@@ -2596,22 +2621,57 @@ export default function CompanyWabaPage() {
                                   {tmpl.quality_score || 'NA'}
                                 </td>
                                 <td style={{ padding: '12px 14px' }}>
-                                  <button
-                                    type="button"
-                                    onClick={() => setPreviewTemplate(tmpl)}
-                                    style={{
-                                      background: 'none',
-                                      border: 'none',
-                                      color: '#07A96A',
-                                      cursor: 'pointer',
-                                      fontSize: '0.8rem',
-                                      fontWeight: '600',
-                                      textDecoration: 'underline',
-                                      padding: 0,
-                                    }}
-                                  >
-                                    Preview
-                                  </button>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewTemplate(tmpl)}
+                                      style={{
+                                        background: 'none',
+                                        border: 'none',
+                                        color: '#07A96A',
+                                        cursor: 'pointer',
+                                        fontSize: '0.8rem',
+                                        fontWeight: '600',
+                                        textDecoration: 'underline',
+                                        padding: 0,
+                                      }}
+                                    >
+                                      Preview
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={async (e) => {
+                                        e.stopPropagation();
+                                        if (window.confirm(`Are you sure you want to delete template "${tmpl.name}"?`)) {
+                                          try {
+                                            await companyPortalApi.wabaDeleteTemplate(tmpl.id);
+                                            setActionSuccessMsg(`Template "${tmpl.name}" deleted successfully.`);
+                                            const res = await companyPortalApi.wabaTemplates();
+                                            setTemplates(res.templates || []);
+                                            setTimeout(() => setActionSuccessMsg(''), 4000);
+                                          } catch (err) {
+                                            alert(err.message || 'Failed to delete template');
+                                          }
+                                        }
+                                      }}
+                                      title={`Delete template ${tmpl.name}`}
+                                      style={{
+                                        background: '#FEE2E2',
+                                        border: '1px solid #FCA5A5',
+                                        color: '#DC2626',
+                                        cursor: 'pointer',
+                                        fontSize: '0.72rem',
+                                        fontWeight: '700',
+                                        padding: '2px 7px',
+                                        borderRadius: '4px',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '3px',
+                                      }}
+                                    >
+                                      <Trash2 size={11} /> Delete
+                                    </button>
+                                  </div>
                                 </td>
                                 <td style={{ padding: '12px 14px', color: '#334155' }}>
                                   {tmpl.category}
@@ -2686,6 +2746,20 @@ export default function CompanyWabaPage() {
                     </div>
                   </div>
                 </div>
+              )}
+
+              {/* 1B. Full Page View: Create WhatsApp Template (Theme matched, no popup card) */}
+              {whatsappSubTab === 'create_template' && (
+                <WhatsappTemplatePageView
+                  onBack={() => setWhatsappSubTab('templates')}
+                  onSaveSuccess={(newTpl) => {
+                    setActionSuccessMsg(`WhatsApp Template '${newTpl?.name || ''}' submitted successfully for Meta approval.`);
+                    companyPortalApi.wabaTemplates().then((r) => setTemplates(r.templates || []));
+                    setWhatsappSubTab('templates');
+                    setTimeout(() => setActionSuccessMsg(''), 5000);
+                  }}
+                  apiSaveFunction={companyPortalApi.wabaCreateTemplate}
+                />
               )}
 
               {/* 2. Quality Signal Report */}
@@ -3615,10 +3689,26 @@ export default function CompanyWabaPage() {
                               </form>
                             </>
                           ) : (
-                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#64748b', gap: '8px' }}>
-                              <MessageSquare size={36} color="#94a3b8" />
-                              <div style={{ fontSize: '0.95rem', fontWeight: '700' }}>WhatsApp Web Live Messenger</div>
-                              <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Select any contact from the left sidebar to read or reply to chats.</div>
+                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f0f2f5', padding: '2rem', textAlign: 'center', borderBottom: '6px solid #25d366' }}>
+                              <div style={{ width: '220px', maxWidth: '85%', marginBottom: '18px' }}>
+                                <svg viewBox="0 0 300 200" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: '100%', height: 'auto' }}>
+                                  <rect x="35" y="25" width="230" height="135" rx="14" fill="#FFFFFF" stroke="#D1D7DB" strokeWidth="2" />
+                                  <rect x="50" y="40" width="200" height="95" rx="6" fill="#F8FAFC" />
+                                  <circle cx="150" cy="85" r="28" fill="#E7FCE3" />
+                                  <path d="M142 75C136.5 75 132 79.5 132 85C132 87.2 132.8 89.2 134 90.8L132.5 96.5L138.4 95C139.5 95.6 140.7 96 142 96C147.5 96 152 91.5 152 86C152 80.5 147.5 76 142 76" stroke="#00A884" strokeWidth="2.5" strokeLinecap="round" />
+                                  <rect x="85" y="105" width="130" height="8" rx="4" fill="#E2E8F0" />
+                                  <rect x="110" y="118" width="80" height="6" rx="3" fill="#CBD5E1" />
+                                  <rect x="100" y="165" width="100" height="6" rx="3" fill="#D1D7DB" />
+                                </svg>
+                              </div>
+                              <div style={{ fontSize: '1.4rem', fontWeight: '400', color: '#41525d', marginBottom: '6px' }}>WhatsApp Web for Business</div>
+                              <div style={{ fontSize: '0.85rem', color: '#667781', maxWidth: '400px', lineHeight: 1.5, marginBottom: '20px' }}>
+                                Send and receive messages directly with your CRM contacts. Select a conversation from the left to start chatting in real time.
+                              </div>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem', color: '#8696a0' }}>
+                                <Lock size={12} color="#8696a0" />
+                                <span>End-to-end encrypted with Meta WhatsApp Business Cloud API</span>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -4277,7 +4367,7 @@ export default function CompanyWabaPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. smitagarkarWapp"
+                  placeholder="Enter Username / Account ID"
                   value={existingForm.username}
                   onChange={(e) => setExistingForm({ ...existingForm, username: e.target.value })}
                   style={{ width: '100%', padding: '9px 12px', fontSize: '0.85rem', border: '1px solid #cbd5e1', borderRadius: '8px' }}
@@ -4291,7 +4381,7 @@ export default function CompanyWabaPage() {
                 <input
                   type="password"
                   required
-                  placeholder="Your CDC user password"
+                  placeholder="Enter account password"
                   value={existingForm.password}
                   onChange={(e) => setExistingForm({ ...existingForm, password: e.target.value })}
                   style={{ width: '100%', padding: '9px 12px', fontSize: '0.85rem', border: '1px solid #cbd5e1', borderRadius: '8px' }}
@@ -4305,7 +4395,7 @@ export default function CompanyWabaPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="9177769654"
+                    placeholder="Enter phone number"
                     value={existingForm.waba_number}
                     onChange={(e) => setExistingForm({ ...existingForm, waba_number: e.target.value })}
                     style={{ width: '100%', padding: '9px 12px', fontSize: '0.85rem', border: '1px solid #cbd5e1', borderRadius: '8px' }}
@@ -4317,7 +4407,7 @@ export default function CompanyWabaPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="12542351561"
+                    placeholder="Enter WABA account ID"
                     value={existingForm.waba_id}
                     onChange={(e) => setExistingForm({ ...existingForm, waba_id: e.target.value })}
                     style={{ width: '100%', padding: '9px 12px', fontSize: '0.85rem', border: '1px solid #cbd5e1', borderRadius: '8px' }}
@@ -4366,57 +4456,339 @@ export default function CompanyWabaPage() {
       )}
 
       {/* 6. Template Preview Modal */}
-      {previewTemplate && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.6)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ backgroundColor: '#fff', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '440px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
-              <div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                  Template Preview: {previewTemplate.name}
-                </h3>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                  ID: {previewTemplate.id} • {previewTemplate.category} ({previewTemplate.language})
-                </span>
-              </div>
-              <button type="button" onClick={() => setPreviewTemplate(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}>
-                <X size={20} />
-              </button>
-            </div>
+      {previewTemplate && (() => {
+        const bodyContent = previewTemplate.body || TEMPLATE_TEXT_MAP[previewTemplate.name] || 'No template body content available.';
+        
+        // Highlight sequential variables {{1}}, {{2}} nicely
+        const renderFormattedBody = () => {
+          const parts = [];
+          const regex = /(\{\{\d+\}\})/g;
+          let lastIndex = 0;
+          let match;
+          while ((match = regex.exec(bodyContent)) !== null) {
+            if (match.index > lastIndex) {
+              parts.push(bodyContent.substring(lastIndex, match.index));
+            }
+            parts.push(
+              <span
+                key={match.index}
+                style={{
+                  backgroundColor: '#FED7AA',
+                  color: '#9A3412',
+                  padding: '1px 6px',
+                  borderRadius: '4px',
+                  fontWeight: 700,
+                  fontSize: '0.86em',
+                  margin: '0 2px',
+                }}
+              >
+                {match[0]}
+              </span>
+            );
+            lastIndex = regex.lastIndex;
+          }
+          if (lastIndex < bodyContent.length) {
+            parts.push(bodyContent.substring(lastIndex));
+          }
+          return parts;
+        };
 
-            {/* WhatsApp Phone Mockup Bubble */}
-            <div style={{ backgroundColor: '#efeae2', borderRadius: '12px', padding: '1rem', border: '1px solid #cbd5e1', marginBottom: '1.25rem' }}>
-              <div style={{ backgroundColor: '#ffffff', borderRadius: '10px', padding: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
-                <p style={{ margin: '0 0 8px 0', fontSize: '0.85rem', color: '#1f2937', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>
-                  {previewTemplate.body}
-                </p>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '4px', fontSize: '0.7rem', color: '#9ca3af' }}>
-                  <span>12:00 PM</span>
-                  <span style={{ color: '#0284c7' }}>✓✓</span>
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(15, 23, 42, 0.65)',
+              backdropFilter: 'blur(3px)',
+              zIndex: 1000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1.25rem',
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPreviewTemplate(null);
+            }}
+          >
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: '16px',
+                width: '100%',
+                maxWidth: '680px',
+                maxHeight: '88vh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.3)',
+                border: '1px solid #E2E8F0',
+              }}
+            >
+              {/* Header Bar */}
+              <div
+                style={{
+                  padding: '16px 20px',
+                  borderBottom: '1px solid #F1F5F9',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  backgroundColor: '#F8FAFC',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div
+                    style={{
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '8px',
+                      backgroundColor: '#FFF3E6',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#F68713',
+                    }}
+                  >
+                    <MessageSquare size={18} />
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', margin: 0, letterSpacing: '-0.01em' }}>
+                        Template Preview: {previewTemplate.name}
+                      </h3>
+                      <span
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: '700',
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          backgroundColor: '#DCFCE7',
+                          color: '#166534',
+                        }}
+                      >
+                        ✓ {previewTemplate.status || 'Approved'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '2px' }}>
+                      Template ID: <strong style={{ color: '#0F172A' }}>{previewTemplate.id}</strong> • Category: <strong style={{ color: '#0F172A' }}>{previewTemplate.category}</strong> • Language: <strong style={{ color: '#0F172A' }}>{previewTemplate.language}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPreviewTemplate(null)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: '#64748B',
+                    padding: '6px',
+                    borderRadius: '6px',
+                  }}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Realistic WhatsApp Message Canvas */}
+              <div
+                style={{
+                  padding: '20px',
+                  backgroundColor: '#ECE5DD',
+                  backgroundImage: 'radial-gradient(#D4CBC0 1px, transparent 1px)',
+                  backgroundSize: '16px 16px',
+                  overflowY: 'auto',
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                {/* Real-sized Chat Bubble */}
+                <div
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: '12px',
+                    padding: '16px 18px',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+                    maxWidth: '100%',
+                    position: 'relative',
+                  }}
+                >
+                  {/* Media Header (if any) */}
+                  {previewTemplate.header_format && previewTemplate.header_format !== 'NONE' && previewTemplate.header_format !== 'TEXT' && (
+                    <div style={{ borderRadius: '8px', overflow: 'hidden', marginBottom: '10px' }}>
+                      {previewTemplate.header_media_url ? (
+                        <img
+                          src={previewTemplate.header_media_url}
+                          alt="Template Header Media"
+                          style={{ width: '100%', maxHeight: '240px', objectFit: 'cover', display: 'block', borderRadius: '8px' }}
+                        />
+                      ) : (
+                        <div style={{ height: '140px', backgroundColor: '#F1F5F9', borderRadius: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#64748B' }}>
+                          <span style={{ fontSize: '0.8rem', fontWeight: '700' }}>{previewTemplate.header_format} HEADER</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Header Title (if any) */}
+                  {previewTemplate.header_text && (
+                    <div
+                      style={{
+                        fontSize: '0.96rem',
+                        fontWeight: '800',
+                        color: '#0F172A',
+                        marginBottom: '8px',
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      {previewTemplate.header_text}
+                    </div>
+                  )}
+
+                  {/* Body Content with full formatting */}
+                  <div
+                    style={{
+                      fontSize: '0.9rem',
+                      color: '#1E293B',
+                      lineHeight: 1.65,
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {renderFormattedBody()}
+                  </div>
+
+                  {/* Footer Text (if any) */}
+                  {previewTemplate.footer_text && (
+                    <div
+                      style={{
+                        fontSize: '0.74rem',
+                        color: '#94A3B8',
+                        marginTop: '8px',
+                        borderTop: '1px solid #F1F5F9',
+                        paddingTop: '6px',
+                      }}
+                    >
+                      {previewTemplate.footer_text}
+                    </div>
+                  )}
+
+                  {/* WhatsApp Timestamp & Blue Double Checkmarks */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'flex-end',
+                      gap: '4px',
+                      fontSize: '0.7rem',
+                      color: '#94A3B8',
+                      marginTop: '6px',
+                    }}
+                  >
+                    <span>12:45 PM</span>
+                    <CheckCheck size={14} color="#0284C7" />
+                  </div>
+                </div>
+
+                {/* Interactive Buttons (if any) */}
+                {previewTemplate.buttons && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '2px' }}>
+                    {(Array.isArray(previewTemplate.buttons) ? previewTemplate.buttons : []).map((btn, bidx) => (
+                      <div
+                        key={bidx}
+                        style={{
+                          backgroundColor: '#FFFFFF',
+                          borderRadius: '8px',
+                          padding: '10px 14px',
+                          boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px',
+                          fontSize: '0.82rem',
+                          fontWeight: '700',
+                          color: '#0284C7',
+                        }}
+                      >
+                        <ExternalLink size={14} />
+                        <span>{btn.text || btn.url || `Action #${bidx + 1}`}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Actions */}
+              <div
+                style={{
+                  padding: '12px 20px',
+                  borderTop: '1px solid #F1F5F9',
+                  backgroundColor: '#FFFFFF',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <span style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                  Preview rendered directly from official Meta Cloud approved payload.
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (window.confirm(`Are you sure you want to delete template "${previewTemplate.name}"?`)) {
+                        try {
+                          await companyPortalApi.wabaDeleteTemplate(previewTemplate.id);
+                          setActionSuccessMsg(`Template "${previewTemplate.name}" deleted successfully.`);
+                          setPreviewTemplate(null);
+                          const res = await companyPortalApi.wabaTemplates();
+                          setTemplates(res.templates || []);
+                          setTimeout(() => setActionSuccessMsg(''), 4000);
+                        } catch (err) {
+                          alert(err.message || 'Failed to delete template');
+                        }
+                      }
+                    }}
+                    style={{
+                      padding: '8px 14px',
+                      backgroundColor: '#FEE2E2',
+                      color: '#DC2626',
+                      border: '1px solid #FCA5A5',
+                      borderRadius: '8px',
+                      fontSize: '0.82rem',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <Trash2 size={13} /> Delete Template
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewTemplate(null)}
+                    style={{
+                      padding: '8px 18px',
+                      backgroundColor: '#0F172A',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      borderRadius: '8px',
+                      fontSize: '0.82rem',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Close Preview
+                  </button>
                 </div>
               </div>
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                onClick={() => setPreviewTemplate(null)}
-                style={{
-                  padding: '7px 16px',
-                  backgroundColor: '#0f172a',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '0.8rem',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                }}
-              >
-                Close Preview
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* 7. Send Image / Media Attachment Modal */}
       {showAttachModal && (

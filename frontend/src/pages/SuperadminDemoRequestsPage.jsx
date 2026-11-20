@@ -24,6 +24,9 @@ export default function SuperadminDemoRequestsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
 
   const fetchRequests = useCallback(async () => {
     setLoading(true);
@@ -31,21 +34,29 @@ export default function SuperadminDemoRequestsPage() {
       const data = await demoRequestsApi.list({
         status: statusFilter,
         search: searchTerm.trim(),
+        page,
+        limit: pageSize,
       });
       if (data) {
         setRequests(data.requests || []);
         if (data.metrics) setMetrics(data.metrics);
+        if (data.pagination) setPagination(data.pagination);
       }
     } catch (err) {
       console.error('Failed to load demo requests:', err);
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, searchTerm]);
+  }, [statusFilter, searchTerm, page, pageSize]);
 
   useEffect(() => {
     fetchRequests();
   }, [fetchRequests]);
+
+  const handleSearchChange = (e) => {
+    setSearchTerm(e.target.value);
+    setPage(1);
+  };
 
   async function handleStatusChange(id, newStatus) {
     setUpdatingId(id);
@@ -283,7 +294,7 @@ export default function SuperadminDemoRequestsPage() {
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={handleSearchChange}
             placeholder="Search by name, company, email, or phone..."
             style={{
               width: '100%',
@@ -295,29 +306,62 @@ export default function SuperadminDemoRequestsPage() {
           />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '0.78rem', fontWeight: '600', color: '#6B7280' }}>Status:</span>
-          {['all', 'new', 'contacted', 'converted', 'closed'].map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              style={{
-                border: 'none',
-                padding: '5px 12px',
-                borderRadius: '7px',
-                fontSize: '0.76rem',
-                fontWeight: statusFilter === st ? '700' : '500',
-                backgroundColor: statusFilter === st ? '#111827' : '#F3F4F6',
-                color: statusFilter === st ? '#FFFFFF' : '#4B5563',
-                cursor: 'pointer',
-                textTransform: 'capitalize',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              {st}
-            </button>
-          ))}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: '600', color: '#6B7280' }}>Status:</span>
+            {['all', 'new', 'contacted', 'converted', 'closed'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(st);
+                  setPage(1);
+                }}
+                style={{
+                  border: 'none',
+                  padding: '5px 12px',
+                  borderRadius: '7px',
+                  fontSize: '0.76rem',
+                  fontWeight: statusFilter === st ? '700' : '500',
+                  backgroundColor: statusFilter === st ? '#111827' : '#F3F4F6',
+                  color: statusFilter === st ? '#FFFFFF' : '#4B5563',
+                  cursor: 'pointer',
+                  textTransform: 'capitalize',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+
+          {/* Per Page Selector in toolbar */}
+          <select
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setPage(1);
+            }}
+            title="Results per page"
+            style={{
+              height: '31px',
+              padding: '0 8px',
+              borderRadius: '7px',
+              border: '1px solid #E5E7EB',
+              backgroundColor: '#FFFFFF',
+              color: '#374151',
+              fontSize: '0.78rem',
+              fontWeight: '600',
+              cursor: 'pointer',
+              outline: 'none',
+            }}
+          >
+            <option value={10}>10 per page</option>
+            <option value={15}>15 per page</option>
+            <option value={25}>25 per page</option>
+            <option value={50}>50 per page</option>
+            <option value={100}>100 per page</option>
+          </select>
         </div>
       </div>
 
@@ -403,38 +447,64 @@ export default function SuperadminDemoRequestsPage() {
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <span style={{ color: '#374151', fontWeight: '600' }}>{r.phone}</span>
-                            <div style={{ display: 'inline-flex', gap: '6px' }}>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                               <a
                                 href={`tel:${r.phone}`}
-                                title="Click to Call"
+                                title={`Call ${r.phone}`}
                                 style={{
-                                  padding: '2px 6px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  width: '26px',
+                                  height: '26px',
                                   backgroundColor: '#EFF6FF',
-                                  borderRadius: '4px',
+                                  border: '1px solid #BFDBFE',
+                                  borderRadius: '6px',
                                   color: '#2563EB',
-                                  fontSize: '0.72rem',
-                                  fontWeight: '600',
                                   textDecoration: 'none',
+                                  transition: 'all 0.15s ease',
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.backgroundColor = '#DBEAFE';
+                                  e.currentTarget.style.borderColor = '#93C5FD';
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.backgroundColor = '#EFF6FF';
+                                  e.currentTarget.style.borderColor = '#BFDBFE';
                                 }}
                               >
-                                Call
+                                <Phone size={13} strokeWidth={2.2} />
                               </a>
                               <a
                                 href={`https://wa.me/${cleanPhone}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                title="Open WhatsApp Chat"
+                                title={`WhatsApp ${r.phone}`}
                                 style={{
-                                  padding: '2px 6px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  width: '26px',
+                                  height: '26px',
                                   backgroundColor: '#DCFCE7',
-                                  borderRadius: '4px',
+                                  border: '1px solid #BBF7D0',
+                                  borderRadius: '6px',
                                   color: '#16A34A',
-                                  fontSize: '0.72rem',
-                                  fontWeight: '600',
                                   textDecoration: 'none',
+                                  transition: 'all 0.15s ease',
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.backgroundColor = '#BBF7D0';
+                                  e.currentTarget.style.borderColor = '#86EFAC';
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.backgroundColor = '#DCFCE7';
+                                  e.currentTarget.style.borderColor = '#BBF7D0';
                                 }}
                               >
-                                WhatsApp
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                                  <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
+                                </svg>
                               </a>
                             </div>
                           </div>
@@ -518,6 +588,147 @@ export default function SuperadminDemoRequestsPage() {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '12px 18px',
+            backgroundColor: '#F9FAFB',
+            borderTop: '1px solid #E6E9EE',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
+          <div style={{ fontSize: '12.5px', color: '#6B7280' }}>
+            Showing{' '}
+            <strong style={{ color: '#111827' }}>
+              {pagination.total > 0 ? (page - 1) * pageSize + 1 : 0}
+            </strong>{' '}
+            to{' '}
+            <strong style={{ color: '#111827' }}>
+              {Math.min(page * pageSize, pagination.total)}
+            </strong>{' '}
+            of <strong style={{ color: '#111827' }}>{pagination.total}</strong> demo requests
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+              style={{
+                height: '30px',
+                padding: '0 8px',
+                borderRadius: '6px',
+                border: '1px solid #D0D5DD',
+                backgroundColor: '#FFFFFF',
+                color: '#374151',
+                fontSize: '11.5px',
+                fontWeight: 600,
+                outline: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              <option value={10}>10 per page</option>
+              <option value={15}>15 per page</option>
+              <option value={25}>25 per page</option>
+              <option value={50}>50 per page</option>
+              <option value={100}>100 per page</option>
+            </select>
+
+            <div style={{ display: 'inline-flex', gap: '4px' }}>
+              <button
+                type="button"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage(1)}
+                style={{
+                  height: '30px',
+                  padding: '0 8px',
+                  borderRadius: '6px',
+                  border: '1px solid #D0D5DD',
+                  backgroundColor: '#FFFFFF',
+                  color: page <= 1 ? '#D1D5DB' : '#374151',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: page <= 1 ? 'not-allowed' : 'pointer',
+                }}
+              >
+                First
+              </button>
+              <button
+                type="button"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                style={{
+                  height: '30px',
+                  padding: '0 8px',
+                  borderRadius: '6px',
+                  border: '1px solid #D0D5DD',
+                  backgroundColor: '#FFFFFF',
+                  color: page <= 1 ? '#D1D5DB' : '#374151',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: page <= 1 ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Prev
+              </button>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0 10px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  color: '#111827',
+                }}
+              >
+                {page} / {pagination.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= pagination.totalPages || loading}
+                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                style={{
+                  height: '30px',
+                  padding: '0 8px',
+                  borderRadius: '6px',
+                  border: '1px solid #D0D5DD',
+                  backgroundColor: '#FFFFFF',
+                  color: page >= pagination.totalPages ? '#D1D5DB' : '#374151',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: page >= pagination.totalPages ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Next
+              </button>
+              <button
+                type="button"
+                disabled={page >= pagination.totalPages || loading}
+                onClick={() => setPage(pagination.totalPages)}
+                style={{
+                  height: '30px',
+                  padding: '0 8px',
+                  borderRadius: '6px',
+                  border: '1px solid #D0D5DD',
+                  backgroundColor: '#FFFFFF',
+                  color: page >= pagination.totalPages ? '#D1D5DB' : '#374151',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: page >= pagination.totalPages ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Last
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

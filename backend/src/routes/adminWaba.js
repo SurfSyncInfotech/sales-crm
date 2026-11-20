@@ -504,4 +504,110 @@ router.post('/template-migration', async (req, res) => {
   }
 });
 
+// Import template submission service
+const templateService = require('../services/templateSubmissionService');
+
+/**
+ * 11. WhatsApp Custom Template Management
+ * POST /api/admin/waba/templates/create
+ */
+router.post('/templates/create', async (req, res) => {
+  try {
+    const validation = templateService.validateTemplatePayload(req.body);
+    if (!validation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: validation.errors[0],
+        errors: validation.errors,
+      });
+    }
+
+    const cleaned = validation.cleaned;
+    const components = templateService.buildMetaComponents(cleaned);
+
+    // Submit live to Meta / WaApi
+    const apiResult = await templateService.submitToWaApi(cleaned, components);
+
+    // Save to database
+    const saved = await templateService.saveTemplateToDb(
+      cleaned,
+      req.body.company_id || null,
+      apiResult.meta_template_id || null
+    );
+
+    res.json({
+      success: true,
+      message: `WhatsApp template '${cleaned.name}' has been successfully submitted for Meta approval.`,
+      template: saved,
+      meta_submission: apiResult,
+    });
+  } catch (err) {
+    console.error('Error creating WhatsApp template:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to create WhatsApp template: ' + err.message,
+    });
+  }
+});
+
+/**
+ * 12. GET /api/admin/waba/templates
+ * Lists all custom templates
+ */
+router.get('/templates', async (req, res) => {
+  try {
+    const templates = await templateService.listCustomTemplates(req.query.company_id || null);
+    res.json({
+      success: true,
+      templates,
+      total: templates.length,
+    });
+  } catch (err) {
+    console.error('Error listing templates:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch templates: ' + err.message,
+    });
+  }
+});
+
+/**
+ * 13. DELETE /api/admin/waba/templates/:id
+ */
+router.delete('/templates/:id', async (req, res) => {
+  try {
+    const deleted = await templateService.deleteCustomTemplate(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Template not found' });
+    }
+    res.json({ success: true, message: 'Template deleted successfully' });
+  } catch (err) {
+    console.error('Error deleting template:', err);
+    res.status(500).json({ success: false, message: 'Failed to delete template: ' + err.message });
+  }
+});
+
+/**
+ * 14. PATCH /api/admin/waba/templates/:id/status
+ */
+router.patch('/templates/:id/status', async (req, res) => {
+  try {
+    const { status, rejection_reason } = req.body;
+    const allowed = ['PENDING', 'APPROVED', 'REJECTED', 'PAUSED'];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ message: 'Invalid status' });
+    }
+
+    await pool.query(
+      'UPDATE waba_custom_templates SET status = ?, rejection_reason = ?, updated_at = NOW() WHERE id = ?',
+      [status, rejection_reason || null, req.params.id]
+    );
+
+    res.json({ success: true, message: `Template status updated to ${status}` });
+  } catch (err) {
+    console.error('Error updating template status:', err);
+    res.status(500).json({ message: 'Failed to update template status', error: err.message });
+  }
+});
+
 module.exports = router;

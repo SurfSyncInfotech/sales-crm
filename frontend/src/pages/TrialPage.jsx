@@ -230,15 +230,15 @@ export default function TrialPage() {
               marginBottom: '4px',
             }}
           >
-            <span>Conversions & Growth</span>
+            <span>Trials & Demos</span>
             <span style={{ color: '#D1D5DB' }}>/</span>
-            <span>Active Evaluations</span>
+            <span>Active Trials</span>
           </div>
           <h1 style={{ fontSize: '26px', fontWeight: 800, color: '#111827', margin: 0, letterSpacing: '-0.025em' }}>
             Trial Management
           </h1>
           <p style={{ margin: '4px 0 0 0', color: '#6B7280', fontSize: '13.5px' }}>
-            Monitor trial lifecycles, extend evaluation periods, and convert prospective organizations to paid subscriptions.
+            Track trial accounts, extend trial days, and upgrade companies to paid plans.
           </p>
         </div>
 
@@ -292,7 +292,7 @@ export default function TrialPage() {
               {loading ? (
                 <tr>
                   <td colSpan={8} style={{ padding: '40px 16px', textAlign: 'center', color: '#6B7280' }}>
-                    Loading trial telemetry…
+                    Loading trials…
                   </td>
                 </tr>
               ) : companies.length === 0 ? (
@@ -492,7 +492,7 @@ export default function TrialPage() {
             </div>
 
             <p style={{ fontSize: '13px', color: '#6B7280', lineHeight: 1.5, margin: '0 0 16px 0' }}>
-              Select the number of days to extend this tenant's evaluation. The new expiry date will be calculated automatically.
+              Select the number of days to extend this company's trial. The new expiry date will be calculated automatically.
             </p>
 
             <div style={{ marginBottom: '20px' }}>

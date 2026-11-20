@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { State, City } from 'country-state-city';
+import SearchableSelect from '../components/SearchableSelect';
 import { companiesApi, plansApi } from '../api/client';
 import {
   Building2,
@@ -24,6 +26,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  EyeOff,
 } from 'lucide-react';
 
 const PAGE_SIZE = 10;
@@ -76,6 +79,68 @@ export default function CompaniesPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1);
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [showEditAdminPassword, setShowEditAdminPassword] = useState(false);
+  const [impersonatingId, setImpersonatingId] = useState(null);
+
+  async function handleImpersonate(company) {
+    if (!company.id) return;
+    setImpersonatingId(company.id);
+    try {
+      const res = await companiesApi.impersonate(company.id);
+      if (res.token) {
+        localStorage.setItem('ss_token_company', res.token);
+        if (res.user) {
+          localStorage.setItem('ss_user_company', JSON.stringify(res.user));
+        }
+        const targetUrl = `/${company.slug || 'company'}`;
+        window.open(targetUrl, '_blank');
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to log in as company');
+    } finally {
+      setImpersonatingId(null);
+    }
+  }
+
+  // Indian States & Union Territories
+  const indianStates = useMemo(() => {
+    return State.getStatesOfCountry('IN').map((s) => ({
+      value: s.name,
+      label: s.name,
+      isoCode: s.isoCode,
+    }));
+  }, []);
+
+  // Cities for Create Form based on selected state
+  const citiesForForm = useMemo(() => {
+    if (!form.state) return [];
+    const match = State.getStatesOfCountry('IN').find(
+      (s) =>
+        s.name.toLowerCase() === form.state.toLowerCase() ||
+        s.isoCode.toLowerCase() === form.state.toLowerCase()
+    );
+    if (!match) return [];
+    return City.getCitiesOfState('IN', match.isoCode).map((c) => ({
+      value: c.name,
+      label: c.name,
+    }));
+  }, [form.state]);
+
+  // Cities for Edit Form based on selected state
+  const citiesForEditForm = useMemo(() => {
+    if (!editForm.state) return [];
+    const match = State.getStatesOfCountry('IN').find(
+      (s) =>
+        s.name.toLowerCase() === editForm.state.toLowerCase() ||
+        s.isoCode.toLowerCase() === editForm.state.toLowerCase()
+    );
+    if (!match) return [];
+    return City.getCitiesOfState('IN', match.isoCode).map((c) => ({
+      value: c.name,
+      label: c.name,
+    }));
+  }, [editForm.state]);
 
   async function load() {
     const [c, p] = await Promise.all([companiesApi.list(), plansApi.list()]);
@@ -294,15 +359,15 @@ export default function CompaniesPage() {
               marginBottom: '4px',
             }}
           >
-            <span>Tenant Management</span>
+            <span>Company Management</span>
             <span style={{ color: '#D1D5DB' }}>/</span>
-            <span>Enterprise Fleet</span>
+            <span>All Companies</span>
           </div>
           <h1 style={{ fontSize: '26px', fontWeight: 800, color: '#111827', margin: 0, letterSpacing: '-0.025em' }}>
-            Companies & Tenants
+            Companies
           </h1>
           <p style={{ margin: '4px 0 0 0', color: '#6B7280', fontSize: '13.5px' }}>
-            Manage client tenant organizations, assign subscription plans, and manage administrator access.
+            Manage client companies, assign subscription plans, and manage administrator access.
           </p>
         </div>
 
@@ -350,8 +415,8 @@ export default function CompaniesPage() {
               <Building2 size={18} />
             </div>
             <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#111827', margin: 0 }}>Create New Company Tenant</h3>
-              <p style={{ fontSize: '12.5px', color: '#6B7280', margin: '2px 0 0 0' }}>Provision workspace, seed credentials, and configure quotas.</p>
+              <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#111827', margin: 0 }}>Create New Company</h3>
+              <p style={{ fontSize: '12.5px', color: '#6B7280', margin: '2px 0 0 0' }}>Set up workspace, login credentials, and account limits.</p>
             </div>
           </div>
 
@@ -366,24 +431,40 @@ export default function CompaniesPage() {
                 <input type="email" value={form.email} onChange={(e) => updateField('email', e.target.value)} required placeholder="contact@acme.com" className="sa-form-input" />
               </div>
               <div>
-                <label className="sa-field-label">Phone</label>
-                <input value={form.phone} onChange={(e) => updateField('phone', e.target.value)} placeholder="+91 9876543210" className="sa-form-input" />
+                <label className="sa-field-label">Phone *</label>
+                <input value={form.phone} onChange={(e) => updateField('phone', e.target.value)} required placeholder="+91 9876543210" className="sa-form-input" />
               </div>
               <div>
-                <label className="sa-field-label">Industry</label>
-                <input value={form.industry} onChange={(e) => updateField('industry', e.target.value)} placeholder="Real Estate, SaaS, Manufacturing" className="sa-form-input" />
+                <label className="sa-field-label">Industry *</label>
+                <input value={form.industry} onChange={(e) => updateField('industry', e.target.value)} required placeholder="Real Estate, SaaS, Manufacturing" className="sa-form-input" />
               </div>
               <div>
-                <label className="sa-field-label">City</label>
-                <input value={form.city} onChange={(e) => updateField('city', e.target.value)} placeholder="Mumbai, Bengaluru, Noida" className="sa-form-input" />
+                <label className="sa-field-label">State *</label>
+                <SearchableSelect
+                  required
+                  value={form.state}
+                  onChange={(val) => {
+                    setForm((f) => ({ ...f, state: val, city: '' }));
+                  }}
+                  options={indianStates}
+                  placeholder="Select or search state..."
+                />
               </div>
               <div>
-                <label className="sa-field-label">State</label>
-                <input value={form.state} onChange={(e) => updateField('state', e.target.value)} placeholder="Maharashtra, Karnataka, UP" className="sa-form-input" />
+                <label className="sa-field-label">City *</label>
+                <SearchableSelect
+                  required
+                  disabled={!form.state}
+                  value={form.city}
+                  onChange={(val) => updateField('city', val)}
+                  options={citiesForForm}
+                  placeholder={form.state ? 'Select or search city...' : 'Select State first...'}
+                />
               </div>
               <div>
-                <label className="sa-field-label">Subscription Plan</label>
+                <label className="sa-field-label">Subscription Plan *</label>
                 <select
+                  required
                   value={form.plan_id}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -404,8 +485,8 @@ export default function CompaniesPage() {
                 </select>
               </div>
               <div>
-                <label className="sa-field-label">Billing Cycle</label>
-                <select value={form.billing_cycle} onChange={(e) => updateField('billing_cycle', e.target.value)} className="sa-form-input">
+                <label className="sa-field-label">Billing Cycle *</label>
+                <select required value={form.billing_cycle} onChange={(e) => updateField('billing_cycle', e.target.value)} className="sa-form-input">
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
                 </select>
@@ -429,7 +510,39 @@ export default function CompaniesPage() {
               </div>
               <div>
                 <label className="sa-field-label">Admin Password *</label>
-                <input type="password" value={form.admin_password} onChange={(e) => updateField('admin_password', e.target.value)} required minLength={6} placeholder="Min 6 characters" className="sa-form-input" />
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type={showAdminPassword ? 'text' : 'password'}
+                    value={form.admin_password}
+                    onChange={(e) => updateField('admin_password', e.target.value)}
+                    required
+                    minLength={6}
+                    placeholder="Min 6 characters"
+                    className="sa-form-input"
+                    style={{ paddingRight: '38px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPassword((s) => !s)}
+                    style={{
+                      position: 'absolute',
+                      right: '10px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      color: '#6B7280',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: 0,
+                    }}
+                    title={showAdminPassword ? 'Hide password' : 'View password'}
+                  >
+                    {showAdminPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -479,7 +592,7 @@ export default function CompaniesPage() {
                   boxShadow: '0 1px 2px rgba(3, 111, 69, 0.35)',
                 }}
               >
-                {busy ? 'Creating Tenant…' : 'Create Company'}
+                {busy ? 'Creating Company…' : 'Create Company'}
               </button>
             </div>
           </form>
@@ -566,7 +679,7 @@ export default function CompaniesPage() {
               {pageRows.length === 0 ? (
                 <tr>
                   <td colSpan={10} style={{ padding: '40px 16px', textAlign: 'center', color: '#9CA3AF' }}>
-                    No company tenant records match your criteria.
+                    No companies match your search.
                   </td>
                 </tr>
               ) : (
@@ -736,8 +849,8 @@ export default function CompaniesPage() {
 
                             <button
                               type="button"
-                              disabled={!c.slug || ['suspended', 'cancelled'].includes(c.status)}
-                              onClick={() => window.open(`/c/${c.slug}/login`, '_blank', 'noopener,noreferrer')}
+                              disabled={!c.slug || ['suspended', 'cancelled'].includes(c.status) || impersonatingId === c.id}
+                              onClick={() => handleImpersonate(c)}
                               style={{
                                 height: '30px',
                                 padding: '0 10px',
@@ -747,11 +860,11 @@ export default function CompaniesPage() {
                                 color: '#FFFFFF',
                                 fontSize: '12px',
                                 fontWeight: 700,
-                                cursor: !c.slug || ['suspended', 'cancelled'].includes(c.status) ? 'not-allowed' : 'pointer',
-                                opacity: !c.slug || ['suspended', 'cancelled'].includes(c.status) ? 0.4 : 1,
+                                cursor: !c.slug || ['suspended', 'cancelled'].includes(c.status) || impersonatingId === c.id ? 'not-allowed' : 'pointer',
+                                opacity: !c.slug || ['suspended', 'cancelled'].includes(c.status) || impersonatingId === c.id ? 0.4 : 1,
                               }}
                             >
-                              Login
+                              {impersonatingId === c.id ? 'Logging in…' : 'Login'}
                             </button>
                           </div>
                         </td>
@@ -762,7 +875,7 @@ export default function CompaniesPage() {
                         <tr>
                           <td colSpan={10} style={{ padding: '16px 20px', backgroundColor: '#F9FAFB', borderBottom: '1px solid #E6E9EE' }}>
                             {!detail || detail.company.id !== c.id ? (
-                              <div style={{ padding: '16px', color: '#6B7280', fontSize: '13px' }}>Loading company telemetry…</div>
+                              <div style={{ padding: '16px', color: '#6B7280', fontSize: '13px' }}>Loading company details…</div>
                             ) : (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                                 {/* Key Details Grid */}
@@ -899,7 +1012,7 @@ export default function CompaniesPage() {
                                 {/* Active Users Table */}
                                 <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E6E9EE', overflow: 'hidden' }}>
                                   <div style={{ padding: '10px 14px', borderBottom: '1px solid #E6E9EE', fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: '#6B7280', backgroundColor: '#F9FAFB' }}>
-                                    Registered Tenant Users ({detail.users.length})
+                                    Registered Company Users ({detail.users.length})
                                   </div>
                                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
                                     <tbody>
@@ -918,7 +1031,7 @@ export default function CompaniesPage() {
                                       {detail.users.length === 0 && (
                                         <tr>
                                           <td colSpan={4} style={{ padding: '16px', textAlign: 'center', color: '#9CA3AF' }}>
-                                            No user accounts registered under this tenant yet.
+                                            No user accounts registered under this company yet.
                                           </td>
                                         </tr>
                                       )}
@@ -1129,12 +1242,25 @@ export default function CompaniesPage() {
                   <input value={editForm.industry} onChange={(e) => updateEditField('industry', e.target.value)} className="sa-form-input" />
                 </div>
                 <div>
-                  <label className="sa-field-label">City</label>
-                  <input value={editForm.city} onChange={(e) => updateEditField('city', e.target.value)} className="sa-form-input" />
+                  <label className="sa-field-label">State</label>
+                  <SearchableSelect
+                    value={editForm.state}
+                    onChange={(val) => {
+                      setEditForm((prev) => ({ ...prev, state: val, city: '' }));
+                    }}
+                    options={indianStates}
+                    placeholder="Select or search state..."
+                  />
                 </div>
                 <div>
-                  <label className="sa-field-label">State</label>
-                  <input value={editForm.state} onChange={(e) => updateEditField('state', e.target.value)} className="sa-form-input" />
+                  <label className="sa-field-label">City</label>
+                  <SearchableSelect
+                    disabled={!editForm.state}
+                    value={editForm.city}
+                    onChange={(val) => updateEditField('city', val)}
+                    options={citiesForEditForm}
+                    placeholder={editForm.state ? 'Select or search city...' : 'Select State first...'}
+                  />
                 </div>
                 <div>
                   <label className="sa-field-label">Plan</label>
@@ -1185,13 +1311,37 @@ export default function CompaniesPage() {
                 </div>
                 <div>
                   <label className="sa-field-label">New Password (leave blank to keep)</label>
-                  <input
-                    type="password"
-                    value={editForm.admin_password}
-                    onChange={(e) => updateEditField('admin_password', e.target.value)}
-                    placeholder="Leave empty to keep unchanged"
-                    className="sa-form-input"
-                  />
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type={showEditAdminPassword ? 'text' : 'password'}
+                      value={editForm.admin_password}
+                      onChange={(e) => updateEditField('admin_password', e.target.value)}
+                      placeholder="Leave empty to keep unchanged"
+                      className="sa-form-input"
+                      style={{ paddingRight: '38px' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowEditAdminPassword((s) => !s)}
+                      style={{
+                        position: 'absolute',
+                        right: '10px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: '#6B7280',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 0,
+                      }}
+                      title={showEditAdminPassword ? 'Hide password' : 'View password'}
+                    >
+                      {showEditAdminPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
                 </div>
               </div>
 

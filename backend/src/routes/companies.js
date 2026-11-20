@@ -1,8 +1,33 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const { authRequired, requireSuperadmin } = require('../middleware/auth');
 
 const router = express.Router();
+
+function issueImpersonationToken(user) {
+  let permissions = [];
+  if (user.permissions) {
+    try {
+      permissions = typeof user.permissions === 'string' ? JSON.parse(user.permissions) : user.permissions;
+    } catch (e) {
+      permissions = [];
+    }
+  }
+  return jwt.sign(
+    {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      custom_role: user.custom_role || null,
+      permissions: Array.isArray(permissions) ? permissions : [],
+      company_id: user.company_id,
+      impersonated_by: 'superadmin',
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+  );
+}
 
 router.use(authRequired, requireSuperadmin);
 
@@ -53,6 +78,62 @@ router.get('/:id', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Failed to fetch company' });
+  }
+});
+
+// Superadmin One-Click Impersonate / Login as Company Admin
+router.post('/:id/impersonate', async (req, res) => {
+  try {
+    const companyId = Number(req.params.id);
+    const [companies] = await pool.query('SELECT * FROM companies WHERE id = ? LIMIT 1', [companyId]);
+    if (!companies.length) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+    const company = companies[0];
+
+    // Find primary company_admin user for this company
+    const [admins] = await pool.query(
+      `SELECT * FROM users WHERE company_id = ? AND role = 'company_admin' AND is_active = 1 ORDER BY id ASC LIMIT 1`,
+      [companyId]
+    );
+
+    let targetUser = admins[0];
+    if (!targetUser) {
+      const [anyUsers] = await pool.query(
+        `SELECT * FROM users WHERE company_id = ? AND is_active = 1 ORDER BY id ASC LIMIT 1`,
+        [companyId]
+      );
+      targetUser = anyUsers[0];
+    }
+
+    if (!targetUser) {
+      return res.status(404).json({ message: 'No registered user found for this company to log in with.' });
+    }
+
+    const token = issueImpersonationToken(targetUser);
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: targetUser.id,
+        name: targetUser.name,
+        email: targetUser.email,
+        role: targetUser.role,
+        custom_role: targetUser.custom_role || null,
+        company_id: company.id,
+        company_slug: company.slug,
+        company: {
+          id: company.id,
+          name: company.name,
+          slug: company.slug,
+          status: company.status,
+        },
+      },
+      redirectUrl: `/${company.slug || 'company'}`,
+    });
+  } catch (err) {
+    console.error('Impersonate error:', err);
+    res.status(500).json({ message: 'Failed to log in as company admin.' });
   }
 });
 

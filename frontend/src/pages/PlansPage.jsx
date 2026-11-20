@@ -142,15 +142,15 @@ export default function PlansPage() {
               marginBottom: '4px',
             }}
           >
-            <span>Subscriptions & Packaging</span>
+            <span>Subscription Plans</span>
             <span style={{ color: '#D1D5DB' }}>/</span>
-            <span>Commercial Tiers</span>
+            <span>Plan Pricing</span>
           </div>
           <h1 style={{ fontSize: '26px', fontWeight: 800, color: '#111827', margin: 0, letterSpacing: '-0.025em' }}>
             Subscription Plans
           </h1>
           <p style={{ margin: '4px 0 0 0', color: '#6B7280', fontSize: '13.5px' }}>
-            Define tier pricing, seat allowances, lead ingestion caps, and bundled communication quotas.
+            Set plan prices, user limits, monthly lead limits, and message quotas.
           </p>
         </div>
 
@@ -216,11 +216,11 @@ export default function PlansPage() {
                 <input type="number" value={form.price_yearly} onChange={(e) => update('price_yearly', e.target.value)} placeholder="49990" className="sa-form-input" />
               </div>
               <div>
-                <label className="sa-field-label">Max Sales Seats</label>
+                <label className="sa-field-label">Max Sales Users</label>
                 <input type="number" value={form.max_salespersons} onChange={(e) => update('max_salespersons', e.target.value)} className="sa-form-input" />
               </div>
               <div>
-                <label className="sa-field-label">Max Leads Ingestion</label>
+                <label className="sa-field-label">Max Monthly Leads</label>
                 <input type="number" value={form.max_leads} onChange={(e) => update('max_leads', e.target.value)} className="sa-form-input" />
               </div>
               <div>
@@ -236,11 +236,11 @@ export default function PlansPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
               <div>
                 <label className="sa-field-label">Description</label>
-                <textarea value={form.description} onChange={(e) => update('description', e.target.value)} rows={2} placeholder="Target business profile or value proposition..." className="sa-form-input" style={{ height: 'auto', padding: '10px 12px' }} />
+                <textarea value={form.description} onChange={(e) => update('description', e.target.value)} rows={2} placeholder="Plan details or summary for customers..." className="sa-form-input" style={{ height: 'auto', padding: '10px 12px' }} />
               </div>
               <div>
                 <label className="sa-field-label">Feature Highlights (Comma separated)</label>
-                <input value={form.features} onChange={(e) => update('features', e.target.value)} placeholder="Official WABA, Lead Auto-Cadence, Live Call Copilot, Instant PDF Invoicing" className="sa-form-input" />
+                <input value={form.features} onChange={(e) => update('features', e.target.value)} placeholder="Official WABA, Automated Follow-ups, Call Assistant, Instant PDF Invoices" className="sa-form-input" />
               </div>
             </div>
 

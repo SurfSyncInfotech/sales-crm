@@ -144,6 +144,8 @@ export const companiesApi = {
   remove: (id) => api(`/companies/${id}/permanent`, { method: 'DELETE', portal: 'superadmin' }),
   expireTrial: (id) =>
     api(`/companies/${id}/expire-trial`, { method: 'POST', portal: 'superadmin' }),
+  impersonate: (id) =>
+    api(`/companies/${id}/impersonate`, { method: 'POST', portal: 'superadmin' }),
 };
 
 export const plansApi = {
@@ -171,6 +173,10 @@ export const adminWabaApi = {
   checkLive: (wabanumber) => api(`/admin/waba/check-live?wabanumber=${encodeURIComponent(wabanumber)}`, { portal: 'superadmin' }),
   recharges: () => api('/admin/waba/recharges', { portal: 'superadmin' }),
   migrateTemplate: (body) => api('/admin/waba/template-migration', { method: 'POST', body, portal: 'superadmin' }),
+  getTemplates: (companyId) => api(`/admin/waba/templates${companyId ? `?company_id=${companyId}` : ''}`, { portal: 'superadmin' }),
+  createTemplate: (body) => api('/admin/waba/templates/create', { method: 'POST', body, portal: 'superadmin' }),
+  deleteTemplate: (id) => api(`/admin/waba/templates/${id}`, { method: 'DELETE', portal: 'superadmin' }),
+  updateTemplateStatus: (id, body) => api(`/admin/waba/templates/${id}/status`, { method: 'PATCH', body, portal: 'superadmin' }),
 };
 
 export const companyPortalApi = {
@@ -281,6 +287,8 @@ export const companyPortalApi = {
   whatsappMessages: (leadId) => api(`/company/whatsapp/conversations/${leadId}/messages`, { portal: 'company' }),
   whatsappSendMessage: (leadId, body) =>
     api(`/company/whatsapp/conversations/${leadId}/send`, { method: 'POST', body, portal: 'company' }),
+  whatsappUploadMedia: (body) =>
+    api('/company/whatsapp/upload-media', { method: 'POST', body, portal: 'company' }),
   whatsappSendToLead: (leadId, body) =>
     api(`/company/whatsapp/leads/${leadId}/send`, { method: 'POST', body, portal: 'company' }),
   uploadQuotationPdf: (body) =>
@@ -305,6 +313,8 @@ export const companyPortalApi = {
   wabaRecharges: () => api('/company/waba/recharges', { portal: 'company' }),
   wabaQualityReport: () => api('/company/waba/quality-report', { portal: 'company' }),
   wabaTemplates: () => api('/company/waba/templates', { portal: 'company' }),
+  wabaCreateTemplate: (body) => api('/company/waba/templates/create', { method: 'POST', body, portal: 'company' }),
+  wabaDeleteTemplate: (id) => api(`/company/waba/templates/${id}`, { method: 'DELETE', portal: 'company' }),
   wabaCampaigns: () => api('/company/waba/campaigns', { portal: 'company' }),
   wabaCreateCampaign: (body) => api('/company/waba/campaigns', { method: 'POST', body, portal: 'company' }),
   wabaMedia: () => api('/company/waba/media', { portal: 'company' }),
@@ -384,6 +394,8 @@ export const demoRequestsApi = {
     const q = new URLSearchParams();
     if (params.status && params.status !== 'all') q.append('status', params.status);
     if (params.search) q.append('search', params.search);
+    if (params.page) q.append('page', params.page);
+    if (params.limit) q.append('limit', params.limit);
     const qs = q.toString() ? `?${q.toString()}` : '';
     return api(`/demo-requests${qs}`, { portal: 'superadmin' });
   },

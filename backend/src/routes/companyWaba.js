@@ -589,48 +589,48 @@ router.get('/templates', async (req, res) => {
     // Exact 14 live approved templates from waapi.surfsyncinfotech.in/whatsapp-templates
     const liveApprovedTemplates = [
       {
-        id: '39056250',
+        id: '39038269',
         name: 'follow_up',
         placeholders: '1, 2',
         quality_score: 'NA',
         category: 'Marketing',
         language: 'English',
-        created_at: '24-10-2026 17:45:51',
+        created_at: '24-10-2026 17:40:31',
         status: 'Approved',
-        body: 'Hello {{1}}, following up on our recent conversation regarding {{2}}. Let us know how we can assist you further!',
+        body: 'Hello {{1}},\n\nGreetings from SurfSync Infotech Pvt. Ltd. .\nI am reaching out to share a quick update regarding {{2}}.\n\nOur team has reviewed your requirements and prepared all the necessary details to help you move forward smoothly.\n\nPlease let us know if you have sometime to connect with our team so we can assist you accordingly.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.\n₹23,749–₹47,499\n• AI Workflow Automation: ₹9,499–₹23,749 per workflow\n• Custom AI Integration: Starting at ₹33,249\n\n✅ 24/7 automated customer support\n✅ Lead capture and follow-up automation\n✅ WhatsApp messaging and CRM integration',
       },
       {
-        id: '39026995',
+        id: '39030395',
         name: 'welcome',
         placeholders: '1',
         quality_score: 'NA',
         category: 'Marketing',
         language: 'English',
-        created_at: '23-10-2026 13:23:29',
+        created_at: '23-10-2026 13:28:25',
         status: 'Approved',
-        body: 'Welcome to SurfSync Infotech, {{1}}! We are thrilled to partner with you to grow your business.',
+        body: 'Hello {{1}},\n\nWelcome to SurfSync Infotech Pvt. Ltd. .\nThank you for reaching out to us. We are delighted to assist you with our next-generation digital and automation solutions.\n\nOur Core Specializations:\n• Official WhatsApp Business API & Chatbot Solutions\n• AI Workflow Automation & CRM Ingestion Pipelines\n• Enterprise Web & Mobile App Development\n• Cloud DevOps, Server Hardening & Infrastructure\n\nPlease reply directly to this message with your requirements, and our team will get in touch shortly.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.\n🌐 https://surfsyncinfotech.in',
       },
       {
         id: '39013747',
-        name: 'hemo',
+        name: 'hrms',
         placeholders: null,
         quality_score: 'NA',
         category: 'Marketing',
         language: 'English',
         created_at: '23-10-2026 10:32:21',
         status: 'Approved',
-        body: 'Greetings from SurfSync Infotech. Check out our latest hemoglobin diagnostic and health monitoring suite.',
+        body: 'Greetings from SurfSync Infotech Pvt. Ltd. .\n\nIntroducing the SurfSync Next-Gen HRMS Suite — Comprehensive human resource & payroll automation built for modern enterprises.\n\nKey Modules:\n• Real-time Biometric & Mobile Attendance Tracking\n• Automated Payroll Generation, Tax & Compliance\n• Employee Self-Service (ESS) Portal & Leave Management\n• Performance Analytics & Appraisal Reviews\n\nConnect with our product specialist today for a live interactive demo.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
       },
       {
-        id: '39013706',
-        name: 'swagat_cube',
+        id: '39013736',
+        name: 'swagat_suite',
         placeholders: null,
         quality_score: 'NA',
         category: 'Marketing',
         language: 'English',
-        created_at: '23-10-2026 10:32:46',
+        created_at: '23-10-2026 10:32:40',
         status: 'Approved',
-        body: 'Experience our innovative Swagat Cube solutions tailored for modern business environments.',
+        body: 'Greetings from SurfSync Infotech Pvt. Ltd. .\n\nDiscover Swagat Suite — The intelligent visitor management & smart reception automation system designed for corporate offices and facilities.\n\nHighlights:\n• Touchless QR-Code Visitor Check-in & Badge Printing\n• Instant WhatsApp & SMS Host Notifications\n• Digital NDA Signing & ID Verification\n• Detailed Analytics, Logs & Security Compliance\n\nReply to this message to request a 14-day free pilot for your premises.\n\nBest regards,\nSwagat Suite Team\nSurfSync Infotech Pvt. Ltd.',
       },
       {
         id: '39013612',
@@ -639,9 +639,9 @@ router.get('/templates', async (req, res) => {
         quality_score: 'NA',
         category: 'Marketing',
         language: 'English',
-        created_at: '23-10-2026 10:33:09',
+        created_at: '23-10-2026 10:35:08',
         status: 'Approved',
-        body: 'Explore exciting career opportunities with us at SurfSync Infotech. Send us your resume today!',
+        body: 'Hello,\n\nExplore exciting career opportunities with SurfSync Infotech Pvt. Ltd. .\n\nWe are actively hiring for:\n• Full Stack Software Engineers (React, Node.js, Python)\n• Cloud DevOps & Infrastructure Specialists\n• WhatsApp API & AI Chatbot Developers\n• Business Development & Client Success Managers\n\nIf you are passionate about building next-gen software, send your resume to hr@surfsyncinfotech.in or reply directly to this message.\n\nBest regards,\nHuman Resources Team\nSurfSync Infotech Pvt. Ltd.',
       },
       {
         id: '39013173',
@@ -650,9 +650,9 @@ router.get('/templates', async (req, res) => {
         quality_score: 'NA',
         category: 'Marketing',
         language: 'English',
-        created_at: '23-10-2026 10:33:00',
+        created_at: '23-10-2026 10:33:03',
         status: 'Approved',
-        body: 'Discover our wide range of business software products and enterprise solutions.',
+        body: 'Hello,\n\nDiscover our enterprise product portfolio at SurfSync Infotech Pvt. Ltd. .\n\nOur Platforms:\n• PatronPing Sales CRM: Multi-Channel Lead Management & Automation\n• Swagat Suite: Smart Visitor & Facility Reception System\n• SurfSync HRMS: Enterprise Workforce & Automated Payroll\n• AI FlowSync: Conversational AI & WhatsApp Automation\n\nReply to this message to get our detailed product brochure and pricing matrix.\n\nBest regards,\nProduct Strategy Team\nSurfSync Infotech Pvt. Ltd.',
       },
       {
         id: '39013154',
@@ -661,12 +661,12 @@ router.get('/templates', async (req, res) => {
         quality_score: 'NA',
         category: 'Marketing',
         language: 'English',
-        created_at: '23-10-2026 10:33:20',
+        created_at: '23-10-2026 10:33:32',
         status: 'Approved',
-        body: 'Accelerate your business with our AI-powered automation workflows and robotic process pipelines.',
+        body: 'Hello,\n\nAccelerate your operational efficiency with AI Automation Solutions by SurfSync Infotech.\n\nWhat We Deliver:\n• 24/7 AI-Powered WhatsApp Customer Support\n• Intelligent Lead Ingestion & Real-Time CRM Assignment\n• Automated Invoice Processing, OCR & Document Parsing\n• Predictive Pipeline & Customer Sentiment Analytics\n\nPricing Overview:\n• AI Workflow Automation: ₹9,499–₹23,749 per workflow\n• Custom AI Integration: Starting at ₹33,249\n\nReply to this chat to schedule your complimentary strategy consultation.\n\nBest regards,\nAI Solutions Division\nSurfSync Infotech Pvt. Ltd.',
       },
       {
-        id: '39013118',
+        id: '39013148',
         name: 'cloud_devops_solutions',
         placeholders: null,
         quality_score: 'NA',
@@ -674,7 +674,7 @@ router.get('/templates', async (req, res) => {
         language: 'English',
         created_at: '23-10-2026 10:33:35',
         status: 'Approved',
-        body: 'Streamline your infrastructure with end-to-end Cloud migration, CI/CD pipelines, and DevOps consulting.',
+        body: 'Hello,\n\nTransform and secure your infrastructure with Cloud & DevOps Solutions by SurfSync Infotech.\n\nOur Capabilities:\n• End-to-End Cloud Migration (AWS, Google Cloud, Azure)\n• Kubernetes, Docker Microservices & Autoscaling\n• Zero-Downtime Automated CI/CD Deployment Pipelines\n• 24/7 Security Auditing, Monitoring & Backup Solutions\n\nSchedule a consultation with our senior cloud architects today.\n\nBest regards,\nCloud & DevOps Team\nSurfSync Infotech Pvt. Ltd.',
       },
       {
         id: '39013143',
@@ -685,7 +685,7 @@ router.get('/templates', async (req, res) => {
         language: 'English',
         created_at: '23-10-2026 10:32:33',
         status: 'Approved',
-        body: 'Build next-gen web applications and iOS/Android mobile apps engineered for high performance.',
+        body: 'Hello,\n\nBuild world-class digital products with SurfSync Infotech\'s Web & Mobile App Development team.\n\nOur Tech Stack:\n• High-performance React, Next.js & Vue frontends\n• Scalable Node.js, Python & Golang backend services\n• Native & Cross-Platform iOS / Android Apps (Flutter, React Native)\n• UI/UX Design & Rapid Prototyping\n\nReply to this message to schedule a scoping session.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
       },
       {
         id: '39013158',
@@ -696,7 +696,7 @@ router.get('/templates', async (req, res) => {
         language: 'English',
         created_at: '23-10-2026 10:32:21',
         status: 'Approved',
-        body: 'Need tailored business software? Our team designs and builds customized enterprise platforms.',
+        body: 'Hello,\n\nNeed tailored software built specifically for your unique business workflows?\n\nSurfSync Infotech delivers custom enterprise software engineering:\n• Custom ERP, Billing & Inventory Management\n• Third-Party API Integrations & Microservice Hubs\n• Legacy System Migration & Database Optimization\n• Dedicated Engineering Pods\n\nLet\'s discuss your architectural requirements today.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.',
       },
       {
         id: '39013113',
@@ -707,7 +707,7 @@ router.get('/templates', async (req, res) => {
         language: 'English',
         created_at: '23-10-2026 10:32:13',
         status: 'Approved',
-        body: 'Explore our full suite of professional IT services, custom development, and digital marketing consulting.',
+        body: 'Hello,\n\nWelcome to SurfSync Infotech — Your trusted end-to-end IT & Technology Partner.\n\nOur Core Services:\n• Custom Software & Web/Mobile App Development\n• WhatsApp Business API (WABA) & Chatbot Integration\n• Cloud DevOps & Server Infrastructure Management\n• AI Workflow Automation & Digital Transformation\n\nReply to this chat to connect with our senior consultant.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
       },
       {
         id: '39013104',
@@ -718,7 +718,7 @@ router.get('/templates', async (req, res) => {
         language: 'English',
         created_at: '23-10-2026 10:41:13',
         status: 'Approved',
-        body: 'Please select an option below to explore our services, products, or career opportunities.\nButtons: Explore Services | Explore our Products | Explore career with us',
+        body: 'Hello! Please select an option below to explore our services, products, or career opportunities.\n\nButtons:\n1. Explore Services\n2. Explore Products\n3. Career with Us',
       },
       {
         id: '39013859',
@@ -729,7 +729,7 @@ router.get('/templates', async (req, res) => {
         language: 'English',
         created_at: '23-10-2026 10:35:51',
         status: 'Approved',
-        body: 'Hello! 👋 Welcome to SurfSync Infotech Pvt. Ltd.\n\nThank you for contacting us. Please let us know how we can help you, and our team will get back to you shortly.',
+        body: 'Hello! 👋 Welcome to SurfSync Infotech Pvt. Ltd.\n\nThank you for contacting us. We have received your inquiry.\n\nPlease let us know how our team can help you today, and an executive will get back to you shortly.\n\nWebsite: https://surfsyncinfotech.in\nEmail: contact@surfsyncinfotech.in',
       },
       {
         id: '335055',
@@ -740,13 +740,128 @@ router.get('/templates', async (req, res) => {
         language: 'English',
         created_at: '07-07-2026 15:34:00',
         status: 'Approved',
-        body: 'This is a test notification template for user {{1}}. Confirmed operational.',
+        body: 'This is an automated test message from SurfSync Infotech WhatsApp API Gateway for user {{1}}. Confirmed operational.',
       },
     ];
 
-    res.json({ success: true, templates: liveApprovedTemplates, total: liveApprovedTemplates.length, namespace: account?.template_namespace });
+    // Fetch custom created templates from database
+    let customTemplates = [];
+    try {
+      const templateService = require('../services/templateSubmissionService');
+      customTemplates = await templateService.listCustomTemplates(companyId);
+    } catch (e) {
+      console.warn('Could not list custom templates in companyWaba:', e.message);
+    }
+
+    // Merge custom templates with pre-approved live templates
+    const formattedCustom = customTemplates.map((t) => ({
+      id: String(t.id),
+      name: t.name,
+      category: t.category,
+      language: t.language === 'en' ? 'English' : t.language,
+      status: t.status === 'APPROVED' ? 'Approved' : t.status === 'PENDING' ? 'Pending' : t.status,
+      body: t.body_text,
+      header_format: t.header_format,
+      header_text: t.header_text,
+      header_media_url: t.header_media_url,
+      footer_text: t.footer_text,
+      buttons: t.buttons,
+      created_at: t.created_at,
+      is_custom: true,
+    }));
+
+    let combined = [...formattedCustom, ...liveApprovedTemplates];
+
+    // Filter out templates hidden/deleted by the company
+    try {
+      const [hiddenRows] = await pool.query(
+        'SELECT template_id FROM company_hidden_templates WHERE company_id = ?',
+        [companyId]
+      );
+      if (hiddenRows && hiddenRows.length > 0) {
+        const hiddenSet = new Set(hiddenRows.map((r) => String(r.template_id)));
+        combined = combined.filter((t) => !hiddenSet.has(String(t.id)));
+      }
+    } catch (_) {}
+
+    res.json({ success: true, templates: combined, total: combined.length, namespace: account?.template_namespace });
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch templates' });
+  }
+});
+
+/**
+ * 4d. POST /api/company/waba/templates/create
+ */
+router.post('/templates/create', async (req, res) => {
+  try {
+    const templateService = require('../services/templateSubmissionService');
+    const companyId = req.user.company_id;
+
+    const validation = templateService.validateTemplatePayload(req.body);
+    if (!validation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: validation.errors[0],
+        errors: validation.errors,
+      });
+    }
+
+    const cleaned = validation.cleaned;
+    const components = templateService.buildMetaComponents(cleaned);
+
+    // Submit live to Meta / WaApi
+    const apiResult = await templateService.submitToWaApi(cleaned, components);
+
+    // Save to database
+    const saved = await templateService.saveTemplateToDb(
+      cleaned,
+      companyId,
+      apiResult.meta_template_id || null
+    );
+
+    res.json({
+      success: true,
+      message: `WhatsApp template '${cleaned.name}' has been successfully submitted for Meta approval.`,
+      template: saved,
+      meta_submission: apiResult,
+    });
+  } catch (err) {
+    console.error('Error creating company template:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to create template: ' + err.message,
+    });
+  }
+});
+
+/**
+ * 4e. DELETE /api/company/waba/templates/:id
+ */
+router.delete('/templates/:id', async (req, res) => {
+  try {
+    const templateService = require('../services/templateSubmissionService');
+    const companyId = req.user.company_id;
+    const deleted = await templateService.deleteCustomTemplate(req.params.id, companyId);
+    if (!deleted) {
+      await pool.query(
+        `CREATE TABLE IF NOT EXISTS company_hidden_templates (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          company_id INT NOT NULL,
+          template_id VARCHAR(100) NOT NULL,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uniq_comp_tpl (company_id, template_id)
+        )`
+      );
+      await pool.query(
+        `INSERT IGNORE INTO company_hidden_templates (company_id, template_id) VALUES (?, ?)`,
+        [companyId, String(req.params.id)]
+      );
+    }
+    res.json({ success: true, message: 'Template deleted successfully' });
+  } catch (err) {
+    console.error('Error deleting company template:', err);
+    res.status(500).json({ success: false, message: 'Failed to delete template: ' + err.message });
   }
 });
 
@@ -880,21 +995,21 @@ router.get('/daily-report', async (req, res) => {
 });
 
 const KNOWN_TEMPLATE_MAP = {
-  greetings: 'Hello! 👋 Welcome to SurfSync Infotech Pvt. Ltd.\n\nThank you for contacting us. Please let us know how we can help you, and our team will get back to you shortly.',
-  follow_up: 'Hello {{1}}, following up on our recent conversation regarding {{2}}. Let us know how we can assist you further!',
-  welcome: 'Hello {{1}}, thank you for reaching out to SurfSync Infotech!',
-  testing: 'This is a test notification template for user {{1}}. Confirmed operational.',
-  services: 'Explore our full suite of professional IT services, custom development, and digital marketing consulting.',
-  products: 'Discover our wide range of business software products and enterprise solutions.',
-  main_menu: 'Please select an option below to explore our services, products, or career opportunities.\nButtons: Explore Services | Explore our Products | Explore career with us',
-  website_mobile_app_development: 'Build next-gen web applications and iOS/Android mobile apps engineered for high performance.',
-  custom_software: 'Need tailored business software? Our team designs and builds customized enterprise platforms.',
-  cloud_devops_solutions: 'Streamline your infrastructure with end-to-end Cloud migration, CI/CD pipelines, and DevOps consulting.',
-  ai_automation_solutions: 'Accelerate your business with our AI-powered automation workflows and robotic process pipelines.',
-  career_opportunities: 'Explore exciting career opportunities with us at SurfSync Infotech. Send us your resume today!',
-  career: 'Explore exciting career opportunities with us at SurfSync Infotech. Send us your resume today!',
-  swagat_cube: 'Experience our innovative Swagat Cube solutions tailored for modern business environments.',
-  hemo: 'Greetings from SurfSync Infotech. Check out our latest hemoglobin diagnostic and health monitoring suite.'
+  greetings: 'Hello! 👋 Welcome to SurfSync Infotech Pvt. Ltd.\n\nThank you for contacting us. We have received your inquiry.\n\nPlease let us know how our team can help you today, and an executive will get back to you shortly.\n\nWebsite: https://surfsyncinfotech.in\nEmail: contact@surfsyncinfotech.in',
+  follow_up: 'Hello {{1}},\n\nGreetings from SurfSync Infotech Pvt. Ltd. .\nI am reaching out to share a quick update regarding {{2}}.\n\nOur team has reviewed your requirements and prepared all the necessary details to help you move forward smoothly.\n\nPlease let us know if you have sometime to connect with our team so we can assist you accordingly.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.\n₹23,749–₹47,499\n• AI Workflow Automation: ₹9,499–₹23,749 per workflow\n• Custom AI Integration: Starting at ₹33,249\n\n✅ 24/7 automated customer support\n✅ Lead capture and follow-up automation\n✅ WhatsApp messaging and CRM integration',
+  welcome: 'Hello {{1}},\n\nWelcome to SurfSync Infotech Pvt. Ltd. .\nThank you for reaching out to us. We are delighted to assist you with our next-generation digital and automation solutions.\n\nOur Core Specializations:\n• Official WhatsApp Business API & Chatbot Solutions\n• AI Workflow Automation & CRM Ingestion Pipelines\n• Enterprise Web & Mobile App Development\n• Cloud DevOps, Server Hardening & Infrastructure\n\nPlease reply directly to this message with your requirements, and our team will get in touch shortly.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.\n🌐 https://surfsyncinfotech.in',
+  testing: 'This is an automated test message from SurfSync Infotech WhatsApp API Gateway for user {{1}}. Confirmed operational.',
+  services: 'Hello,\n\nWelcome to SurfSync Infotech — Your trusted end-to-end IT & Technology Partner.\n\nOur Core Services:\n• Custom Software & Web/Mobile App Development\n• WhatsApp Business API (WABA) & Chatbot Integration\n• Cloud DevOps & Server Infrastructure Management\n• AI Workflow Automation & Digital Transformation\n\nReply to this chat to connect with our senior consultant.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
+  products: 'Hello,\n\nDiscover our enterprise product portfolio at SurfSync Infotech Pvt. Ltd. .\n\nOur Platforms:\n• PatronPing Sales CRM: Multi-Channel Lead Management & Automation\n• Swagat Suite: Smart Visitor & Facility Reception System\n• SurfSync HRMS: Enterprise Workforce & Automated Payroll\n• AI FlowSync: Conversational AI & WhatsApp Automation\n\nReply to this message to get our detailed product brochure and pricing matrix.\n\nBest regards,\nProduct Strategy Team\nSurfSync Infotech Pvt. Ltd.',
+  main_menu: 'Hello! Please select an option below to explore our services, products, or career opportunities.\n\nButtons:\n1. Explore Services\n2. Explore Products\n3. Career with Us',
+  website_mobile_app_development: 'Hello,\n\nBuild world-class digital products with SurfSync Infotech\'s Web & Mobile App Development team.\n\nOur Tech Stack:\n• High-performance React, Next.js & Vue frontends\n• Scalable Node.js, Python & Golang backend services\n• Native & Cross-Platform iOS / Android Apps (Flutter, React Native)\n• UI/UX Design & Rapid Prototyping\n\nReply to this message to schedule a scoping session.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
+  custom_software: 'Hello,\n\nNeed tailored software built specifically for your unique business workflows?\n\nSurfSync Infotech delivers custom enterprise software engineering:\n• Custom ERP, Billing & Inventory Management\n• Third-Party API Integrations & Microservice Hubs\n• Legacy System Migration & Database Optimization\n• Dedicated Engineering Pods\n\nLet\'s discuss your architectural requirements today.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.',
+  cloud_devops_solutions: 'Hello,\n\nTransform and secure your infrastructure with Cloud & DevOps Solutions by SurfSync Infotech.\n\nOur Capabilities:\n• End-to-End Cloud Migration (AWS, Google Cloud, Azure)\n• Kubernetes, Docker Microservices & Autoscaling\n• Zero-Downtime Automated CI/CD Deployment Pipelines\n• 24/7 Security Auditing, Monitoring & Backup Solutions\n\nSchedule a consultation with our senior cloud architects today.\n\nBest regards,\nCloud & DevOps Team\nSurfSync Infotech Pvt. Ltd.',
+  ai_automation_solutions: 'Hello,\n\nAccelerate your operational efficiency with AI Automation Solutions by SurfSync Infotech.\n\nWhat We Deliver:\n• 24/7 AI-Powered WhatsApp Customer Support\n• Intelligent Lead Ingestion & Real-Time CRM Assignment\n• Automated Invoice Processing, OCR & Document Parsing\n• Predictive Pipeline & Customer Sentiment Analytics\n\nPricing Overview:\n• AI Workflow Automation: ₹9,499–₹23,749 per workflow\n• Custom AI Integration: Starting at ₹33,249\n\nReply to this chat to schedule your complimentary strategy consultation.\n\nBest regards,\nAI Solutions Division\nSurfSync Infotech Pvt. Ltd.',
+  career_opportunities: 'Hello,\n\nExplore exciting career opportunities with SurfSync Infotech Pvt. Ltd. .\n\nWe are actively hiring for:\n• Full Stack Software Engineers (React, Node.js, Python)\n• Cloud DevOps & Infrastructure Specialists\n• WhatsApp API & AI Chatbot Developers\n• Business Development & Client Success Managers\n\nIf you are passionate about building next-gen software, send your resume to hr@surfsyncinfotech.in or reply directly to this message.\n\nBest regards,\nHuman Resources Team\nSurfSync Infotech Pvt. Ltd.',
+  career: 'Hello,\n\nExplore exciting career opportunities with SurfSync Infotech Pvt. Ltd. .\n\nWe are actively hiring for:\n• Full Stack Software Engineers (React, Node.js, Python)\n• Cloud DevOps & Infrastructure Specialists\n• WhatsApp API & AI Chatbot Developers\n• Business Development & Client Success Managers\n\nIf you are passionate about building next-gen software, send your resume to hr@surfsyncinfotech.in or reply directly to this message.\n\nBest regards,\nHuman Resources Team\nSurfSync Infotech Pvt. Ltd.',
+  swagat_suite: 'Greetings from SurfSync Infotech Pvt. Ltd. .\n\nDiscover Swagat Suite — The intelligent visitor management & smart reception automation system designed for corporate offices and facilities.\n\nHighlights:\n• Touchless QR-Code Visitor Check-in & Badge Printing\n• Instant WhatsApp & SMS Host Notifications\n• Digital NDA Signing & ID Verification\n• Detailed Analytics, Logs & Security Compliance\n\nReply to this message to request a 14-day free pilot for your premises.\n\nBest regards,\nSwagat Suite Team\nSurfSync Infotech Pvt. Ltd.',
+  hrms: 'Greetings from SurfSync Infotech Pvt. Ltd. .\n\nIntroducing the SurfSync Next-Gen HRMS Suite — Comprehensive human resource & payroll automation built for modern enterprises.\n\nKey Modules:\n• Real-time Biometric & Mobile Attendance Tracking\n• Automated Payroll Generation, Tax & Compliance\n• Employee Self-Service (ESS) Portal & Leave Management\n• Performance Analytics & Appraisal Reviews\n\nConnect with our product specialist today for a live interactive demo.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
 };
 
 function resolveMessagePayload(m, fallbackLeadName = '') {

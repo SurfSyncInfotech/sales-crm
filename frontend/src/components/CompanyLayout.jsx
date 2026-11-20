@@ -79,14 +79,17 @@ export default function CompanyLayout() {
   const slug = companySlug || user?.company?.slug || user?.company_slug || 'company';
   const basePath = `/${slug}`;
 
-  // Seamless auto-redirect from legacy /company to /:companySlug if user has a real slug
+  // Seamless auto-redirect to user's real slug if URL slug doesn't match authenticated user's company slug
   useEffect(() => {
     const realSlug = user?.company?.slug || user?.company_slug;
-    if (realSlug && location.pathname.startsWith('/company')) {
+    if (realSlug && companySlug && companySlug.toLowerCase() !== realSlug.toLowerCase()) {
+      const newPath = location.pathname.replace(`/${companySlug}`, `/${realSlug}`);
+      navigate(newPath, { replace: true });
+    } else if (realSlug && location.pathname.startsWith('/company')) {
       const newPath = location.pathname.replace('/company', `/${realSlug}`);
       navigate(newPath, { replace: true });
     }
-  }, [user, location.pathname, navigate]);
+  }, [user, companySlug, location.pathname, navigate]);
 
   const links = useMemo(() => [
     { to: `${basePath}`, label: 'Dashboard', id: 'dashboard', end: true, icon: <LayoutDashboard size={18} /> },

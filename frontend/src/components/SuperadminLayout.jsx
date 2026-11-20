@@ -387,7 +387,7 @@ export default function SuperadminLayout() {
         </NavLink>
         <NavLink to="/admin/companies" className={({ isActive }) => `sa-mobile-tab ${isActive ? 'active' : ''}`}>
           <Building2 size={20} />
-          <span>Tenants</span>
+          <span>Companies</span>
         </NavLink>
         <NavLink to="/admin/billing" className={({ isActive }) => `sa-mobile-tab ${isActive ? 'active' : ''}`}>
           <CreditCard size={20} />

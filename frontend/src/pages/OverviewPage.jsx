@@ -51,7 +51,7 @@ function DonutChart({ active = 0, inactive = 0, trial = 0 }) {
   if (total === 0) {
     return (
       <div style={{ height: '180px', display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#9CA3AF', fontSize: '13px' }}>
-        No tenant records available
+        No company records available
       </div>
     );
   }
@@ -380,15 +380,15 @@ export default function OverviewPage() {
               marginBottom: '4px',
             }}
           >
-            <span>PatronPing Platform Telemetry</span>
+            <span>PatronPing Admin Platform</span>
             <span style={{ color: '#D1D5DB' }}>/</span>
-            <span>Command Center</span>
+            <span>System Overview</span>
           </div>
           <h1 style={{ fontSize: '26px', fontWeight: 800, color: '#111827', margin: 0, letterSpacing: '-0.025em' }}>
             Overview
           </h1>
           <p style={{ margin: '4px 0 0 0', color: '#6B7280', fontSize: '13.5px' }}>
-            System dashboard, multi-tenant fleet health, and subscription trajectory.
+            System dashboard, company health, and subscription growth.
           </p>
         </div>
 
@@ -427,7 +427,7 @@ export default function OverviewPage() {
             {data.counts.total_companies}
           </div>
           <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '4px' }}>
-            Registered tenant organizations
+            Registered companies
           </div>
         </div>
 
@@ -442,7 +442,7 @@ export default function OverviewPage() {
             {data.counts.active_companies}
           </div>
           <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '4px' }}>
-            Paid & unlocked commercial accounts
+            Active paid accounts
           </div>
         </div>
 
@@ -457,7 +457,7 @@ export default function OverviewPage() {
             {data.counts.trial_companies}
           </div>
           <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '4px' }}>
-            Evaluation period active
+            Free trial active
           </div>
         </div>
 
@@ -472,7 +472,7 @@ export default function OverviewPage() {
             {money(data.revenue.total_revenue)}
           </div>
           <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '4px' }}>
-            All-time collected revenue
+            Total revenue collected
           </div>
         </div>
       </div>
@@ -507,13 +507,13 @@ export default function OverviewPage() {
         ))}
       </div>
 
-      {/* 4. 2x2 Telemetry Charts Grid */}
+      {/* 4. 2x2 Charts Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '20px' }}>
         {/* Chart 1: Company Status */}
         <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E9EE', borderRadius: '18px', padding: '20px', boxShadow: '0 1px 2px rgba(16,24,40,0.04)' }}>
           <div style={{ marginBottom: '14px' }}>
             <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Company Status</h3>
-            <p style={{ fontSize: '13px', color: '#6B7280', margin: '2px 0 0 0' }}>Breakdown of active, trial and inactive tenant access.</p>
+            <p style={{ fontSize: '13px', color: '#6B7280', margin: '2px 0 0 0' }}>Breakdown of active, trial, and inactive accounts.</p>
           </div>
           <DonutChart active={data.counts.active_companies} inactive={inactiveCompaniesCount} trial={data.counts.trial_companies} />
         </div>
@@ -522,7 +522,7 @@ export default function OverviewPage() {
         <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E9EE', borderRadius: '18px', padding: '20px', boxShadow: '0 1px 2px rgba(16,24,40,0.04)' }}>
           <div style={{ marginBottom: '14px' }}>
             <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>New Companies (6 Months)</h3>
-            <p style={{ fontSize: '13px', color: '#6B7280', margin: '2px 0 0 0' }}>System onboarding registrations tracked monthly.</p>
+            <p style={{ fontSize: '13px', color: '#6B7280', margin: '2px 0 0 0' }}>New company signups tracked monthly.</p>
           </div>
           <MonthlyCompaniesBarChart monthlyData={data.newCompaniesMonthly || []} />
         </div>
@@ -530,8 +530,8 @@ export default function OverviewPage() {
         {/* Chart 3: Revenue Trend */}
         <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E9EE', borderRadius: '18px', padding: '20px', boxShadow: '0 1px 2px rgba(16,24,40,0.04)' }}>
           <div style={{ marginBottom: '14px' }}>
-            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Revenue Trajectory</h3>
-            <p style={{ fontSize: '13px', color: '#6B7280', margin: '2px 0 0 0' }}>Subscription revenue velocity over recent months.</p>
+            <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Revenue Growth</h3>
+            <p style={{ fontSize: '13px', color: '#6B7280', margin: '2px 0 0 0' }}>Monthly subscription revenue over recent months.</p>
           </div>
           <RevenueLineChart monthly={data.monthly || []} />
         </div>
@@ -540,7 +540,7 @@ export default function OverviewPage() {
         <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E9EE', borderRadius: '18px', padding: '20px', boxShadow: '0 1px 2px rgba(16,24,40,0.04)' }}>
           <div style={{ marginBottom: '14px' }}>
             <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0 }}>Invoice Collection</h3>
-            <p style={{ fontSize: '13px', color: '#6B7280', margin: '2px 0 0 0' }}>Distribution of settled vs pending invoices.</p>
+            <p style={{ fontSize: '13px', color: '#6B7280', margin: '2px 0 0 0' }}>Breakdown of paid vs pending invoices.</p>
           </div>
           <InvoiceDonutChart paid={data.counts.paid_invoices} pending={data.counts.pending_invoices} />
         </div>

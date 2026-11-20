@@ -103,6 +103,29 @@ async function ensureWabaSchema({ silent = false } = {}) {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_unsub_company (company_id)
       );
+
+      CREATE TABLE IF NOT EXISTS waba_custom_templates (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        company_id INT NULL,
+        name VARCHAR(100) NOT NULL UNIQUE,
+        category ENUM('MARKETING', 'UTILITY', 'AUTHENTICATION') NOT NULL DEFAULT 'MARKETING',
+        language VARCHAR(20) NOT NULL DEFAULT 'en',
+        header_format ENUM('NONE', 'TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT', 'LOCATION') DEFAULT 'NONE',
+        header_text VARCHAR(100) NULL,
+        header_media_url LONGTEXT NULL,
+        body_text TEXT NOT NULL,
+        footer_text VARCHAR(100) NULL,
+        buttons_json JSON NULL,
+        validity_period INT NULL,
+        status ENUM('PENDING', 'APPROVED', 'REJECTED', 'PAUSED') DEFAULT 'PENDING',
+        meta_template_id VARCHAR(100) NULL,
+        rejection_reason TEXT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_tpl_name (name),
+        INDEX idx_tpl_status (status),
+        INDEX idx_tpl_company (company_id)
+      );
     `);
 
     // Ensure apikey and expiry_date columns exist
@@ -131,6 +154,10 @@ async function ensureWabaSchema({ silent = false } = {}) {
     if (!reqColNames.includes('status')) {
       await conn.query("ALTER TABLE waba_service_requests ADD COLUMN status VARCHAR(50) DEFAULT 'submitted'");
     }
+
+    try {
+      await conn.query('ALTER TABLE waba_custom_templates MODIFY COLUMN header_media_url LONGTEXT NULL');
+    } catch (_) {}
 
     if (!silent) console.log('WABA tables created successfully.');
   } finally {

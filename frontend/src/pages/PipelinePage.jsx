@@ -1165,6 +1165,7 @@ export default function PipelinePage() {
         <WhatsAppChatModal
           isOpen={Boolean(activeChatLead)}
           onClose={() => setActiveChatLead(null)}
+          lead={activeChatLead}
           initialLeadId={activeChatLead?.id}
         />
       )}

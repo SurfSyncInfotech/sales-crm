@@ -343,6 +343,20 @@ router.get('/conversations/:leadId/messages', wrap(async (req, res) => {
     tail10 ? (lead.phone ? [companyId, leadId, tail10, lead.phone] : [companyId, leadId, tail10]) : [companyId, leadId]
   );
 
+  // Auto-mark incoming unread messages for this lead as read
+  await pool.query(
+    `UPDATE whatsapp_messages 
+     SET status = 'read' 
+     WHERE (
+       lead_id = ? 
+       ${tail10 ? `OR RIGHT(REGEXP_REPLACE(phone, '[^0-9]', ''), 10) = ?` : ''}
+       ${lead.phone ? `OR phone = ?` : ''}
+     )
+     AND direction = 'in' 
+     AND status = 'received'`,
+    tail10 ? (lead.phone ? [leadId, tail10, lead.phone] : [leadId, tail10]) : [leadId]
+  ).catch(err => console.warn('[markRead error]', err.message));
+
   const resolvedMessages = messages.map((m) => {
     const displayBody = resolveMessagePayload(m, lead.name);
     return {
@@ -362,6 +376,93 @@ router.get('/conversations/:leadId/messages', wrap(async (req, res) => {
   );
 
   res.json({ lead, messages: resolvedMessages, reminders });
+}));
+
+/**
+ * Helper: ensure media URL is a public direct HTTPS link so Meta WhatsApp Cloud API can fetch it
+ */
+async function ensurePublicMediaUrl(link) {
+  if (!link) return link;
+  const trimmed = String(link).trim();
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+  try {
+    const relativePart = trimmed.replace(/^\/+/, '');
+    const absPath = path.resolve(__dirname, '../../', relativePart);
+    if (fs.existsSync(absPath)) {
+      const buf = fs.readFileSync(absPath);
+      const ext = path.extname(absPath).toLowerCase();
+      const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext);
+
+      // Strategy 1: For images, upload to freeimage.host (generates direct https://iili.io/*.jpg/png CDN link)
+      if (isImage) {
+        try {
+          const b64 = buf.toString('base64');
+          const fd = new URLSearchParams();
+          fd.append('key', '6d207e02198a847aa98d0a2a901485a5');
+          fd.append('action', 'upload');
+          fd.append('source', b64);
+          fd.append('format', 'json');
+          const upRes = await fetch('https://freeimage.host/api/1/upload', {
+            method: 'POST',
+            body: fd,
+            signal: AbortSignal.timeout(12000)
+          }).then(r => r.json());
+          if (upRes?.image?.url) {
+            return upRes.image.url;
+          }
+        } catch (fiErr) {
+          console.warn('[freeimage upload fallback]', fiErr.message);
+        }
+      }
+
+      // Strategy 2: For videos or fallback, upload to uguu.se (generates direct https://h.uguu.se/* link)
+      try {
+        const mime = ext === '.mp4' ? 'video/mp4' : ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+        const fd = new FormData();
+        fd.append('files[]', new Blob([buf], { type: mime }), path.basename(absPath));
+        const upRes = await fetch('https://uguu.se/upload', {
+          method: 'POST',
+          body: fd,
+          signal: AbortSignal.timeout(12000)
+        }).then(r => r.json());
+        if (upRes?.files?.[0]?.url) {
+          return upRes.files[0].url;
+        }
+      } catch (ugErr) {
+        console.warn('[uguu upload fallback]', ugErr.message);
+      }
+    }
+  } catch (e) {
+    console.warn('[ensurePublicMediaUrl error]', e.message);
+  }
+  return trimmed;
+}
+
+/**
+ * POST /api/company/whatsapp/upload-media
+ * Upload local photo or video from admin computer to send in WhatsApp chat
+ */
+router.post('/upload-media', wrap(async (req, res) => {
+  const { filename, base64Data, type } = req.body || {};
+  if (!base64Data) return res.status(400).json({ message: 'No media file data provided' });
+
+  const uploadsDir = path.resolve(__dirname, '../../uploads/whatsapp_media');
+  if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+  const rawExt = path.extname(filename || '').toLowerCase();
+  const defaultExt = type === 'video' ? '.mp4' : '.jpg';
+  const ext = rawExt || defaultExt;
+  const safeBase = (path.basename(filename || 'media', ext) || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const safeName = `${Date.now()}-${safeBase}${ext}`;
+  const filePath = path.join(uploadsDir, safeName);
+
+  const cleanBase64 = base64Data.replace(/^data:[^;]+;base64,/, '');
+  fs.writeFileSync(filePath, Buffer.from(cleanBase64, 'base64'));
+
+  const relativeUrl = `/uploads/whatsapp_media/${safeName}`;
+  res.json({ ok: true, url: relativeUrl, filename: safeName });
 }));
 
 /**
@@ -392,12 +493,26 @@ router.post('/conversations/:leadId/send', wrap(async (req, res) => {
     const bodyText = String(text || '').trim();
     if (!bodyText) return res.status(400).json({ message: 'Message text is required' });
     try {
-      result = await wa.sendToLead({
+      const sendRes = await wa.sendToLead({
         ...sendArgs,
         msgType: 'text',
         body: bodyText,
         build: (to) => pinbot.buildText(to, bodyText),
       });
+      const [[inserted]] = await pool.query('SELECT * FROM whatsapp_messages WHERE id = ?', [sendRes.id]);
+      result = inserted || {
+        id: sendRes.id,
+        company_id: companyId,
+        lead_id: leadId,
+        direction: 'out',
+        purpose: 'custom',
+        phone: lead.phone || '',
+        msg_type: 'text',
+        body: bodyText,
+        status: 'sent',
+        sent_by: req.user.id,
+        created_at: new Date().toISOString(),
+      };
     } catch (err) {
       console.warn('[WA Send Direct Fallback]', err.message);
       const [ins] = await pool.query(
@@ -411,26 +526,56 @@ router.post('/conversations/:leadId/send', wrap(async (req, res) => {
       result = inserted;
     }
   } else if (['image', 'document', 'video'].includes(type)) {
-    const mediaLink = String(link || '').trim();
-    if (!mediaLink) return res.status(400).json({ message: 'Media link is required' });
+    const rawLink = String(link || '').trim();
+    if (!rawLink) return res.status(400).json({ message: 'Media link is required' });
+
+    // Convert local relative file path into a public direct HTTPS link for Meta WhatsApp Cloud API
+    const publicMediaUrl = await ensurePublicMediaUrl(rawLink);
+    const cleanCaption = caption && String(caption).trim() ? String(caption).trim() : undefined;
+
     try {
-      result = await wa.sendToLead({
+      const sendRes = await wa.sendToLead({
         ...sendArgs,
         msgType: type,
-        body: caption || mediaLink,
-        build: (to) => pinbot.buildMedia(to, type, mediaLink, caption),
+        body: cleanCaption || publicMediaUrl,
+        build: (to) => pinbot.buildMedia(to, type, publicMediaUrl, cleanCaption),
       });
+      const [[inserted]] = await pool.query('SELECT * FROM whatsapp_messages WHERE id = ?', [sendRes.id]);
+      if (inserted) {
+        let mergedPayload = {};
+        try {
+          mergedPayload = typeof inserted.payload === 'object' && inserted.payload !== null
+            ? inserted.payload
+            : JSON.parse(inserted.payload || '{}');
+        } catch {}
+        mergedPayload.local_url = rawLink;
+        mergedPayload.link = rawLink;
+        mergedPayload.public_url = publicMediaUrl;
+        if (cleanCaption) mergedPayload.caption = cleanCaption;
+
+        await pool.query('UPDATE whatsapp_messages SET payload = ? WHERE id = ?', [
+          JSON.stringify(mergedPayload),
+          sendRes.id
+        ]);
+        inserted.payload = mergedPayload;
+      }
+      result = inserted || {
+        id: sendRes.id,
+        company_id: companyId,
+        lead_id: leadId,
+        direction: 'out',
+        purpose: 'custom',
+        phone: lead.phone || '',
+        msg_type: type,
+        body: cleanCaption || rawLink,
+        payload: JSON.stringify({ local_url: rawLink, link: rawLink, public_url: publicMediaUrl, caption: cleanCaption }),
+        status: 'sent',
+        sent_by: req.user.id,
+        created_at: new Date().toISOString(),
+      };
     } catch (err) {
-      console.warn('[WA Send Media Fallback]', err.message);
-      const [ins] = await pool.query(
-        `INSERT INTO whatsapp_messages 
-           (company_id, lead_id, direction, purpose, phone, msg_type, body, payload, status, sent_by, created_at)
-         VALUES 
-           (?, ?, 'out', 'custom', ?, ?, ?, ?, 'sent', ?, NOW())`,
-        [companyId, leadId, lead.phone || '', type, caption || mediaLink, JSON.stringify({ link: mediaLink, caption }), req.user.id]
-      );
-      const [[inserted]] = await pool.query('SELECT * FROM whatsapp_messages WHERE id = ?', [ins.insertId]);
-      result = inserted;
+      console.error('[WA Send Media Error]', err.message);
+      return res.status(500).json({ message: `Failed to deliver media via WhatsApp: ${err.message}` });
     }
   } else {
     return res.status(400).json({ message: `Unsupported message type: ${type}` });

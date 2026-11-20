@@ -69,26 +69,36 @@ router.get('/', authRequired, requireSuperadmin, async (req, res) => {
   try {
     await ensureTable();
     const { status, search } = req.query || {};
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, Math.min(200, parseInt(req.query.limit, 10) || 15));
+    const offset = (page - 1) * limit;
 
-    let query = `SELECT * FROM demo_requests WHERE 1=1`;
+    let whereClause = ` WHERE 1=1`;
     const params = [];
 
     if (status && status !== 'all') {
-      query += ` AND status = ?`;
+      whereClause += ` AND status = ?`;
       params.push(status);
     }
 
     if (search && String(search).trim()) {
       const q = `%${String(search).trim()}%`;
-      query += ` AND (full_name LIKE ? OR company_name LIKE ? OR email LIKE ? OR phone LIKE ?)`;
+      whereClause += ` AND (full_name LIKE ? OR company_name LIKE ? OR email LIKE ? OR phone LIKE ?)`;
       params.push(q, q, q, q);
     }
 
-    query += ` ORDER BY id DESC LIMIT 200`;
+    // 1. Total filtered records count for pagination
+    const [[countRow]] = await pool.query(
+      `SELECT COUNT(*) AS totalFiltered FROM demo_requests ${whereClause}`,
+      params
+    );
+    const totalFiltered = Number(countRow?.totalFiltered || 0);
 
-    const [rows] = await pool.query(query, params);
+    // 2. Paginated rows fetch
+    const query = `SELECT * FROM demo_requests ${whereClause} ORDER BY id DESC LIMIT ? OFFSET ?`;
+    const [rows] = await pool.query(query, [...params, limit, offset]);
 
-    // Summary metrics
+    // 3. Summary metrics
     const [[metrics]] = await pool.query(`
       SELECT 
         COUNT(*) AS total,
@@ -100,6 +110,12 @@ router.get('/', authRequired, requireSuperadmin, async (req, res) => {
 
     res.json({
       requests: rows,
+      pagination: {
+        page,
+        limit,
+        total: totalFiltered,
+        totalPages: Math.max(1, Math.ceil(totalFiltered / limit)),
+      },
       metrics: {
         total: Number(metrics?.total || 0),
         newRequests: Number(metrics?.new_requests || 0),

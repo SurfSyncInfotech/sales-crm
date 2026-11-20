@@ -659,13 +659,13 @@ Please login to your portal to make the payment: ${window.location.origin}/c/${c
               {loading ? (
                 <tr>
                   <td colSpan={8} style={{ padding: '40px 16px', textAlign: 'center', color: '#6B7280' }}>
-                    Loading billing ledger…
+                    Loading invoices…
                   </td>
                 </tr>
               ) : filteredPayments.length === 0 ? (
                 <tr>
                   <td colSpan={8} style={{ padding: '40px 16px', textAlign: 'center', color: '#9CA3AF' }}>
-                    No invoice transactions found matching this view.
+                    No invoices found.
                   </td>
                 </tr>
               ) : (
@@ -867,7 +867,7 @@ Please login to your portal to make the payment: ${window.location.origin}/c/${c
                   Create Customer Invoice
                 </h3>
                 <p style={{ fontSize: '12.5px', color: '#6B7280', margin: '2px 0 0 0' }}>
-                  Generate a commercial billing record and payment order for tenant organization.
+                  Create an invoice and payment order for a company.
                 </p>
               </div>
               <button
@@ -882,14 +882,14 @@ Please login to your portal to make the payment: ${window.location.origin}/c/${c
             <form onSubmit={handleCreateInvoice}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
                 <div>
-                  <label className="sa-field-label">Target Company *</label>
+                  <label className="sa-field-label">Company *</label>
                   <select
                     value={form.company_id}
                     onChange={(e) => handleCompanyChange(e.target.value)}
                     required
                     className="sa-form-input"
                   >
-                    <option value="">Select Tenant Company</option>
+                    <option value="">Select Company</option>
                     {companies.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
