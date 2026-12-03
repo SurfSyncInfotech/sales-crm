@@ -80,11 +80,25 @@ async function loadLead(companyId, leadId) {
  * minus `to` (built by the caller via pinbot.build*), `summary` is what the timeline shows.
  */
 async function sendToLead({ companyId, leadId, build, msgType, body, purpose = null, sentBy = null, toPhone = null }) {
-  const dbSettings = await getSettings(companyId);
+  const isSurfSync = Number(companyId) === 1;
+  const dbSettings = (await getSettings(companyId)) || {};
+
+  let wabaAccount = null;
+  try {
+    const [[row]] = await pool.query(
+      'SELECT apikey, user_api_key, waba_number, phone_number_id, status FROM company_waba_accounts WHERE company_id = ? AND status = "active" LIMIT 1',
+      [companyId]
+    );
+    wabaAccount = row || null;
+  } catch (_) {}
+
+  const activeApiKey = dbSettings?.api_key || wabaAccount?.apikey || wabaAccount?.user_api_key || (isSurfSync ? process.env.PINBOT_API_KEY : null);
+  const activePhoneNumberId = dbSettings?.phone_number_id || wabaAccount?.phone_number_id || (isSurfSync ? process.env.PINBOT_PHONE_NUMBER_ID : null);
+
   const settings = {
     ...dbSettings,
-    api_key: dbSettings?.api_key || process.env.PINBOT_API_KEY,
-    phone_number_id: dbSettings?.phone_number_id || process.env.PINBOT_PHONE_NUMBER_ID,
+    api_key: activeApiKey,
+    phone_number_id: activePhoneNumberId,
     waba_id: dbSettings?.waba_id || null,
     default_country_code: dbSettings?.default_country_code || '91',
     is_active: dbSettings?.is_active !== undefined ? dbSettings.is_active : 1,
@@ -173,19 +187,33 @@ function fillParams(templateParams, lead) {
  */
 async function sendWelcomeIfEnabled(lead) {
   try {
+    const isSurfSync = Number(lead.company_id) === 1;
     const dbSettings = (await getSettings(lead.company_id)) || {};
+
+    let wabaAccount = null;
+    try {
+      const [[row]] = await pool.query(
+        'SELECT apikey, user_api_key, waba_number, phone_number_id, status FROM company_waba_accounts WHERE company_id = ? AND status = "active" LIMIT 1',
+        [lead.company_id]
+      );
+      wabaAccount = row || null;
+    } catch (_) {}
+
+    const activeApiKey = dbSettings.api_key || wabaAccount?.apikey || wabaAccount?.user_api_key || (isSurfSync ? process.env.PINBOT_API_KEY : null);
+    const activePhoneNumberId = dbSettings.phone_number_id || wabaAccount?.phone_number_id || (isSurfSync ? process.env.PINBOT_PHONE_NUMBER_ID : null);
+
     const settings = {
       ...dbSettings,
-      api_key: dbSettings.api_key || process.env.PINBOT_API_KEY,
-      phone_number_id: dbSettings.phone_number_id || process.env.PINBOT_PHONE_NUMBER_ID,
+      api_key: activeApiKey,
+      phone_number_id: activePhoneNumberId,
       auto_welcome: dbSettings.auto_welcome !== undefined ? Number(dbSettings.auto_welcome) : 1,
-      welcome_template_name: dbSettings.welcome_template_name || 'greetings',
+      welcome_template_name: dbSettings.welcome_template_name || (isSurfSync ? 'greetings' : null),
       welcome_template_lang: dbSettings.welcome_template_lang || 'en',
-      is_active: dbSettings.is_active !== undefined ? dbSettings.is_active : 1,
+      is_active: dbSettings.is_active !== undefined ? dbSettings.is_active : (Boolean(activeApiKey && activePhoneNumberId) ? 1 : 0),
     };
 
-    if (!settings.is_active || !settings.auto_welcome || !settings.welcome_template_name || !lead.phone) {
-      console.log(`[WhatsApp Welcome] Skipping greeting for lead #${lead.id}: active=${settings.is_active}, autoWelcome=${settings.auto_welcome}, template=${settings.welcome_template_name}, phone=${lead.phone}`);
+    if (!settings.is_active || !settings.api_key || !settings.phone_number_id || !settings.auto_welcome || !settings.welcome_template_name || !lead.phone) {
+      console.log(`[WhatsApp Welcome] Skipping greeting for lead #${lead.id} (Company #${lead.company_id}): active=${settings.is_active}, hasCreds=${Boolean(settings.api_key && settings.phone_number_id)}, template=${settings.welcome_template_name}`);
       return null;
     }
 

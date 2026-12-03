@@ -218,7 +218,7 @@ function WhatsAppPanel() {
             padding: '0 16px',
             borderRadius: '8px',
             border: 'none',
-            backgroundColor: '#F68713',
+            backgroundColor: 'var(--company-brand-color, #F68713)',
             color: '#FFFFFF',
             fontSize: '13px',
             fontWeight: 700,

@@ -584,7 +584,7 @@ export default function CompanyTeamPage() {
                 height: '38px',
                 padding: '0 16px',
                 borderRadius: '9px',
-                backgroundColor: '#F68713',
+                backgroundColor: 'var(--company-brand-color, #F68713)',
                 color: '#FFFFFF',
                 border: 'none',
                 fontSize: '13px',
@@ -593,11 +593,11 @@ export default function CompanyTeamPage() {
                 alignItems: 'center',
                 gap: '6px',
                 cursor: 'pointer',
-                boxShadow: '0 1px 3px rgba(246,135,19,0.3)',
+                boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))',
               }}
             >
               <Plus size={14} />
-              <span>+ Add Team Member</span>
+              <span>Add Team Member</span>
             </button>
           )}
         </div>
@@ -756,7 +756,7 @@ export default function CompanyTeamPage() {
               height: '36px',
               padding: '0 16px',
               borderRadius: '8px',
-              backgroundColor: '#F68713',
+              backgroundColor: 'var(--company-brand-color, #F68713)',
               color: '#FFFFFF',
               border: 'none',
               fontSize: '13px',
@@ -1889,12 +1889,12 @@ export default function CompanyTeamPage() {
                     padding: '0 20px',
                     borderRadius: '8px',
                     border: 'none',
-                    backgroundColor: '#F68713',
+                    backgroundColor: 'var(--company-brand-color, #F68713)',
                     color: '#FFFFFF',
                     fontSize: '13px',
                     fontWeight: 700,
                     cursor: busy ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 1px 3px rgba(246,135,19,0.3)',
+                    boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))',
                   }}
                 >
                   {busy ? 'Saving…' : editingMember ? 'Update Team Member' : 'Add Team Member'}

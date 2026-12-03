@@ -7,6 +7,7 @@ import QuotationRequestModal from '../components/QuotationRequestModal';
 import WonDealModal from '../components/WonDealModal';
 import LostDealModal from '../components/LostDealModal';
 import WhatsAppChatModal from '../components/WhatsAppChatModal';
+import WhatsAppIcon from '../components/WhatsAppIcon';
 import CampaignFilterDropdown from '../components/CampaignFilterDropdown';
 import {
   Zap,
@@ -304,7 +305,7 @@ export default function PipelinePage() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#F68713', marginBottom: '4px', fontFamily: 'Manrope, sans-serif' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--company-brand-color, #F68713)', marginBottom: '4px', fontFamily: 'Manrope, sans-serif' }}>
             <span>Commercial Operations</span>
             <span style={{ color: '#D1D5DB' }}>/</span>
             <span>Inbound Pipeline</span>
@@ -467,13 +468,13 @@ export default function PipelinePage() {
           <div>
             <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span>Quotes in Queue</span>
-              <Link to="/company/quotations" style={{ color: '#F68713', textDecoration: 'none', fontWeight: 700, fontSize: '11px' }}>
+              <Link to="/company/quotations" style={{ color: 'var(--company-brand-color, #F68713)', textDecoration: 'none', fontWeight: 700, fontSize: '11px' }}>
                 Open →
               </Link>
             </div>
-            <div className="num" style={{ fontSize: '26px', fontWeight: 800, color: '#F68713', fontFamily: 'Manrope, sans-serif', marginTop: '4px' }}>{stats.pendingQuotes}</div>
+            <div className="num" style={{ fontSize: '26px', fontWeight: 800, color: 'var(--company-brand-color, #F68713)', fontFamily: 'Manrope, sans-serif', marginTop: '4px' }}>{stats.pendingQuotes}</div>
           </div>
-          <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: '#FFF3E6', color: '#F68713', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--company-brand-soft, #FFF3E6)', color: 'var(--company-brand-color, #F68713)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <FileText size={18} />
           </div>
         </div>
@@ -779,7 +780,7 @@ export default function PipelinePage() {
                                   }}
                                   title="Open WhatsApp Live Chat"
                                 >
-                                  <MessageSquare size={11} />
+                                  <WhatsAppIcon size={12} color="#047857" />
                                 </button>
                               </>
                             )}

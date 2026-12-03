@@ -31,7 +31,23 @@ const PUBLIC_API_BASE = process.env.PUBLIC_API_BASE || 'http://localhost:5000/ap
 const APP_BASE = process.env.APP_BASE || 'http://localhost:5173';
 const API_BASE = process.env.API_BASE || 'http://localhost:5000/api';
 
+let sourceTableChecked = false;
+async function ensureLeadSources() {
+  if (sourceTableChecked) return;
+  try {
+    await pool.query(`
+      INSERT INTO lead_sources (name, slug, description, sort_order, is_active)
+      VALUES ('IndiaMART & n8n', 'indiamart', 'Capture leads from IndiaMART buyer inquiries via n8n webhook', 8, 1)
+      ON DUPLICATE KEY UPDATE is_active = 1, name = VALUES(name), description = VALUES(description);
+    `);
+    sourceTableChecked = true;
+  } catch (err) {
+    console.error('Error ensuring indiamart lead source:', err.message);
+  }
+}
+
 async function ensureCompanyIntegrations(companyId) {
+  await ensureLeadSources();
   const [sources] = await pool.query('SELECT id FROM lead_sources WHERE is_active = 1');
   for (const source of sources) {
     await pool.query(
@@ -114,6 +130,14 @@ function buildCaptureInfo(source) {
         endpoints: {
           form_post: `${PUBLIC_API_BASE}/form/${key}?campaign=Landing%20Page`,
           config_get: `${PUBLIC_API_BASE}/form/${key}/config`,
+        },
+      };
+
+    case 'indiamart':
+      return {
+        ...base,
+        endpoints: {
+          webhook_post: `${PUBLIC_API_BASE}/indiamart/${key}`,
         },
       };
 
@@ -457,6 +481,8 @@ router.get('/export', async (req, res) => {
       const lower = String(status).toLowerCase().trim();
       if (['new_pool', 'pool', 'unassigned', 'new'].includes(lower)) {
         where.push('(l.status = "new" OR ((l.claimed_by IS NULL OR l.claimed_by = 0) AND (l.assigned_to IS NULL OR l.assigned_to = 0)))');
+      } else if (lower === 'demos_delivered' || lower === 'demo_delivered') {
+        where.push('l.demo_link IS NOT NULL AND TRIM(l.demo_link) != ""');
       } else {
         const statusMap = {
           'intrested': 'interested',
@@ -599,6 +625,8 @@ router.get('/', async (req, res) => {
       const lower = String(status).toLowerCase().trim();
       if (['new_pool', 'pool', 'unassigned', 'new'].includes(lower)) {
         where.push('(l.status = "new" OR ((l.claimed_by IS NULL OR l.claimed_by = 0) AND (l.assigned_to IS NULL OR l.assigned_to = 0)))');
+      } else if (lower === 'demos_delivered' || lower === 'demo_delivered') {
+        where.push('l.demo_link IS NOT NULL AND TRIM(l.demo_link) != ""');
       } else {
         const statusMap = {
           'intrested': 'interested',
@@ -697,6 +725,27 @@ router.post('/', async (req, res) => {
 
     if (!name || !String(name).trim()) {
       return res.status(400).json({ message: 'Lead name is required' });
+    }
+
+    // Backend Plan Enforcement: Check maximum Lead Storage Capacity allowed by plan
+    const [coRows] = await pool.query(
+      `SELECT c.id, c.status, p.name AS plan_name, p.max_leads
+       FROM companies c
+       LEFT JOIN subscription_plans p ON p.id = c.plan_id
+       WHERE c.id = ?`,
+      [companyId]
+    );
+    const coPlan = coRows[0];
+    const maxLeads = coPlan?.max_leads ?? (coPlan?.status === 'trial' ? 1000 : 5000);
+    const [leadCountRows] = await pool.query(
+      'SELECT COUNT(*) AS total FROM leads WHERE company_id = ?',
+      [companyId]
+    );
+    const currentLeads = leadCountRows[0]?.total || 0;
+    if (currentLeads >= maxLeads) {
+      return res.status(400).json({
+        message: `Plan lead storage limit reached: Your current plan (${coPlan?.plan_name || 'Trial'}) allows a maximum of ${maxLeads.toLocaleString()} leads. You currently have ${currentLeads.toLocaleString()} stored leads. Please upgrade your plan to add more leads.`,
+      });
     }
 
     let sourceId = source_id ? Number(source_id) : null;
@@ -909,6 +958,27 @@ router.post('/upload', async (req, res) => {
       return res.status(400).json({ message: 'No rows found to import' });
     }
 
+    // Backend Plan Enforcement: Check maximum Lead Storage Capacity
+    const [coRows] = await pool.query(
+      `SELECT c.id, c.status, p.name AS plan_name, p.max_leads
+       FROM companies c
+       LEFT JOIN subscription_plans p ON p.id = c.plan_id
+       WHERE c.id = ?`,
+      [companyId]
+    );
+    const coPlan = coRows[0];
+    const maxLeads = coPlan?.max_leads ?? (coPlan?.status === 'trial' ? 1000 : 5000);
+    const [leadCountRows] = await pool.query(
+      'SELECT COUNT(*) AS total FROM leads WHERE company_id = ?',
+      [companyId]
+    );
+    const currentLeads = leadCountRows[0]?.total || 0;
+    if (currentLeads + rows.length > maxLeads) {
+      return res.status(400).json({
+        message: `Plan lead storage limit reached: Your current plan (${coPlan?.plan_name || 'Trial'}) allows a maximum of ${maxLeads.toLocaleString()} leads. You currently have ${currentLeads.toLocaleString()} leads, and importing ${rows.length} rows would exceed your plan capacity.`,
+      });
+    }
+
     const created = [];
     const errors = [];
 
@@ -1006,6 +1076,7 @@ router.patch('/:id', async (req, res) => {
       demo_link,
       demo_notes,
       demo_sent_at,
+      demo_channel,
     } = req.body;
 
     let sourceId = typeof source_id === 'undefined' ? existing.source_id : source_id ? Number(source_id) : null;
@@ -1021,10 +1092,53 @@ router.patch('/:id', async (req, res) => {
     }
 
     const tagList = typeof tags === 'undefined' ? null : parseTags(tags);
-    const newAssignedTo = typeof assigned_to === 'undefined' ? existing.assigned_to : assigned_to || null;
-    const newClaimedBy = typeof claimed_by !== 'undefined'
-      ? (claimed_by || null)
-      : (assigned_to !== undefined && assigned_to ? Number(assigned_to) : existing.claimed_by);
+
+    // Precise Unassignment & Assignment Logic
+    let newAssignedTo;
+    let newClaimedBy;
+
+    if (typeof assigned_to !== 'undefined') {
+      if (!assigned_to) {
+        // Explicitly unassigning
+        newAssignedTo = null;
+        newClaimedBy = null;
+      } else {
+        newAssignedTo = Number(assigned_to);
+        newClaimedBy = Number(assigned_to);
+      }
+    } else {
+      newAssignedTo = existing.assigned_to;
+      newClaimedBy = typeof claimed_by !== 'undefined'
+        ? (claimed_by ? Number(claimed_by) : null)
+        : existing.claimed_by;
+    }
+
+    if (typeof claimed_by !== 'undefined' && !claimed_by) {
+      newClaimedBy = null;
+    }
+
+    let finalStatus = typeof status === 'undefined' ? existing.status : status;
+    // If status is set to 'new', or if the lead is being unassigned, return it to 'new' open pool
+    if (finalStatus === 'new' || (!newAssignedTo && !newClaimedBy && (finalStatus === 'claimed' || existing.status === 'claimed'))) {
+      newAssignedTo = null;
+      newClaimedBy = null;
+      finalStatus = 'new';
+    }
+
+    // Cancel pending reminders if lead is being unassigned from a rep
+    if (!newClaimedBy && existing.claimed_by) {
+      await pool.query(
+        "UPDATE lead_reminders SET status = 'cancelled', notes = 'Cancelled: Lead unassigned by Admin' WHERE lead_id = ? AND status = 'pending'",
+        [leadId]
+      ).catch(() => {});
+      await logActivity({
+        companyId,
+        leadId,
+        type: 'unassigned',
+        summary: `Lead unassigned from rep by ${req.user.role === 'company_admin' ? 'Admin' : 'Manager'} and returned to Open Claim Pool`,
+        actorId: req.user.id,
+      }).catch(() => {});
+    }
 
     await pool.query(
       `UPDATE leads SET
@@ -1038,15 +1152,20 @@ router.patch('/:id', async (req, res) => {
         lead_date = COALESCE(?, lead_date),
         assigned_to = ?,
         claimed_by = ?,
-        claimed_at = CASE WHEN ? IS NOT NULL AND claimed_at IS NULL THEN NOW() ELSE claimed_at END,
+        claimed_at = CASE 
+          WHEN ? IS NULL THEN NULL 
+          WHEN ? IS NOT NULL AND claimed_at IS NULL THEN NOW() 
+          ELSE claimed_at 
+        END,
         tags = COALESCE(?, tags),
-        status = CASE WHEN ? IS NOT NULL AND status = 'new' AND ? IS NULL THEN 'claimed' ELSE COALESCE(?, status) END,
+        status = ?,
         notes = COALESCE(?, notes),
         deal_value = COALESCE(?, deal_value),
         quotation_pdf_url = COALESCE(?, quotation_pdf_url),
         demo_link = COALESCE(?, demo_link),
         demo_notes = COALESCE(?, demo_notes),
-        demo_sent_at = COALESCE(?, demo_sent_at)
+        demo_sent_at = COALESCE(?, demo_sent_at),
+        demo_channel = COALESCE(?, demo_channel)
        WHERE id = ? AND company_id = ?`,
       [
         name ?? null,
@@ -1060,16 +1179,16 @@ router.patch('/:id', async (req, res) => {
         newAssignedTo,
         newClaimedBy,
         newClaimedBy,
-        tagList ? JSON.stringify(tagList) : null,
         newClaimedBy,
-        status ?? null,
-        status ?? null,
+        tagList ? JSON.stringify(tagList) : null,
+        finalStatus,
         notes ?? null,
         deal_value !== undefined && deal_value !== null && deal_value !== '' ? Number(deal_value) : null,
         quotation_pdf_url || null,
         demo_link || null,
         demo_notes || null,
         demo_sent_at ? new Date(demo_sent_at) : null,
+        demo_channel || null,
         leadId,
         companyId,
       ]
@@ -1079,8 +1198,23 @@ router.patch('/:id', async (req, res) => {
       await pool.query(
         `INSERT INTO lead_feedbacks (company_id, lead_id, user_id, from_status, to_status, feedback)
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [companyId, leadId, req.user.id, existing.status || 'demo_requested', status || existing.status || 'demo_sent', `Admin provided demo website link: ${demo_link}`]
+        [companyId, leadId, req.user.id, existing.status || 'demo_requested', status || existing.status || 'demo_sent', `Admin delivered demo website link: ${demo_link}${demo_channel ? ` via ${demo_channel.toUpperCase()}` : ''}`]
       );
+
+      // Trigger real-time notification to the assigned salesperson
+      try {
+        const targetRepId = existing.assigned_to || existing.claimed_by || newAssignedTo;
+        if (targetRepId) {
+          await notif.notifyDemoDelivered(
+            { id: leadId, company_id: companyId, name: existing.name },
+            targetRepId,
+            demo_link,
+            demo_channel ? (demo_channel.toLowerCase() === 'whatsapp' ? 'WhatsApp' : 'Email') : 'WhatsApp'
+          );
+        }
+      } catch (notifErr) {
+        console.warn('Could not send demo notification:', notifErr.message);
+      }
     }
 
     if (status && status !== existing.status) {
@@ -1522,6 +1656,7 @@ router.delete('/:id', async (req, res) => {
       return res.status(400).json({ message: 'Invalid lead ID' });
     }
 
+    await pool.query('DELETE FROM lead_feedbacks WHERE lead_id = ? AND company_id = ?', [leadId, companyId]).catch(() => {});
     await pool.query('DELETE FROM lead_reminders WHERE lead_id = ? AND company_id = ?', [leadId, companyId]).catch(() => {});
     await pool.query('DELETE FROM whatsapp_messages WHERE lead_id = ?', [leadId]).catch(() => {});
     await pool.query('DELETE FROM notifications WHERE link LIKE ?', [`%${leadId}%`]).catch(() => {});

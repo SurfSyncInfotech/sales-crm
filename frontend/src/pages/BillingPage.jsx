@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { companiesApi, plansApi, paymentsApi } from '../api/client';
+import InvoiceDetailModal from '../components/InvoiceDetailModal';
 import {
   CreditCard,
   Plus,
@@ -233,6 +234,7 @@ export default function BillingPage() {
 
   // Filter
   const [filterType, setFilterType] = useState('all');
+  const [planFilter, setPlanFilter] = useState('all');
 
   // Modal control
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -415,10 +417,18 @@ Please login to your portal to make the payment: ${window.location.origin}/c/${c
   );
 
   const filteredPayments = payments.filter((p) => {
-    if (filterType === 'all') return true;
-    if (filterType === 'paid') return p.status === 'paid';
-    if (filterType === 'pending') return p.status === 'pending' && (!p.due_date || new Date(p.due_date) >= new Date());
-    if (filterType === 'overdue') return p.status === 'pending' && p.due_date && new Date(p.due_date) < new Date();
+    // 1. Status Filter
+    if (filterType === 'paid' && p.status !== 'paid') return false;
+    if (filterType === 'pending' && (p.status !== 'pending' || (p.due_date && new Date(p.due_date) < new Date()))) return false;
+    if (filterType === 'overdue' && (p.status !== 'pending' || !p.due_date || new Date(p.due_date) >= new Date())) return false;
+
+    // 2. Plan Filter
+    if (planFilter !== 'all') {
+      const planName = (p.plan_name || '').toLowerCase();
+      const filterLower = planFilter.toLowerCase();
+      if (!planName.includes(filterLower)) return false;
+    }
+
     return true;
   });
 
@@ -503,7 +513,7 @@ Please login to your portal to make the payment: ${window.location.origin}/c/${c
           }}
         >
           <Plus size={16} />
-          <span>+ Create Invoice</span>
+          <span>Create Invoice</span>
         </button>
       </div>
 
@@ -591,28 +601,54 @@ Please login to your portal to make the payment: ${window.location.origin}/c/${c
           boxShadow: '0 1px 2px rgba(16,24,40,0.02)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ fontSize: '13px', fontWeight: 700, color: '#4B5563' }}>Filter:</span>
-          <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-            style={{
-              height: '36px',
-              padding: '0 12px',
-              borderRadius: '8px',
-              border: '1px solid #D0D5DD',
-              fontSize: '13px',
-              color: '#111827',
-              outline: 'none',
-              cursor: 'pointer',
-              backgroundColor: '#FFFFFF',
-            }}
-          >
-            <option value="all">All Invoices</option>
-            <option value="pending">Pending Only</option>
-            <option value="paid">Paid Only</option>
-            <option value="overdue">Overdue Only</option>
-          </select>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: '#4B5563' }}>Status:</span>
+            <select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+              style={{
+                height: '36px',
+                padding: '0 12px',
+                borderRadius: '8px',
+                border: '1px solid #D0D5DD',
+                fontSize: '13px',
+                color: '#111827',
+                outline: 'none',
+                cursor: 'pointer',
+                backgroundColor: '#FFFFFF',
+              }}
+            >
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending Only</option>
+              <option value="paid">Paid Only</option>
+              <option value="overdue">Overdue Only</option>
+            </select>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: '#4B5563' }}>Plan:</span>
+            <select
+              value={planFilter}
+              onChange={(e) => setPlanFilter(e.target.value)}
+              style={{
+                height: '36px',
+                padding: '0 12px',
+                borderRadius: '8px',
+                border: '1px solid #D0D5DD',
+                fontSize: '13px',
+                color: '#111827',
+                outline: 'none',
+                cursor: 'pointer',
+                backgroundColor: '#FFFFFF',
+              }}
+            >
+              <option value="all">All Plans</option>
+              <option value="starter">Starter Plan</option>
+              <option value="growth">Growth Plan</option>
+              <option value="custom">Custom Plan</option>
+            </select>
+          </div>
         </div>
 
         <div style={{ fontSize: '13px', color: '#6B7280' }}>
@@ -781,28 +817,7 @@ Please login to your portal to make the payment: ${window.location.origin}/c/${c
                             </button>
                           )}
 
-                          <a
-                            href={getWhatsAppLink(p)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              height: '28px',
-                              padding: '0 8px',
-                              borderRadius: '6px',
-                              border: 'none',
-                              backgroundColor: '#25D366',
-                              color: '#FFFFFF',
-                              fontSize: '11.5px',
-                              fontWeight: 700,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              textDecoration: 'none',
-                            }}
-                          >
-                            <MessageSquare size={12} />
-                            <span>WhatsApp</span>
-                          </a>
+                          {/* WhatsApp button removed per client specification - notifications are dispatched via Email */}
 
                           <button
                             type="button"
@@ -1007,123 +1022,15 @@ Please login to your portal to make the payment: ${window.location.origin}/c/${c
         </div>
       )}
 
-      {/* 6. INVOICE PREVIEW & PRINT MODAL */}
+      {/* 6. INVOICE PREVIEW & PRINT MODAL (PatronPing Design Template) */}
       {activeInvoice && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(11, 17, 24, 0.55)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 110,
-            padding: '16px',
-          }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveInvoice(null);
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: '20px',
-              maxWidth: '860px',
-              width: '100%',
-              maxHeight: '92vh',
-              overflowY: 'auto',
-              boxShadow: '0 16px 40px rgba(0,0,0,0.2)',
-              border: '1px solid #E6E9EE',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {/* Modal Header */}
-            <div
-              style={{
-                padding: '16px 24px',
-                borderBottom: '1px solid #E6E9EE',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                backgroundColor: '#F9FAFB',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '15px', fontWeight: 800, color: '#111827' }}>
-                  Invoice: {activeInvoice.invoice_number}
-                </span>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    padding: '2px 8px',
-                    borderRadius: '9999px',
-                    backgroundColor: activeInvoice.status === 'paid' ? '#E8F7EE' : '#FEF7E1',
-                    color: activeInvoice.status === 'paid' ? '#16A34A' : '#A16207',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {activeInvoice.status}
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const company = companies.find((c) => c.id === activeInvoice.company_id);
-                    const plan = plans.find((p) => p.name === activeInvoice.plan_name);
-                    const html = getInvoicePrintHtml(activeInvoice, company, plan);
-                    const win = window.open('', '_blank');
-                    win.document.write(html);
-                    win.document.close();
-                    win.focus();
-                    setTimeout(() => win.print(), 300);
-                  }}
-                  style={{
-                    height: '34px',
-                    padding: '0 14px',
-                    borderRadius: '8px',
-                    border: '1px solid #D0D5DD',
-                    backgroundColor: '#FFFFFF',
-                    color: '#374151',
-                    fontSize: '12.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                  }}
-                >
-                  <Printer size={14} />
-                  <span>Print / PDF</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveInvoice(null)}
-                  style={{ background: 'none', border: 'none', color: '#6B7280', cursor: 'pointer', padding: '4px' }}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-
-            {/* Modal Body Preview iframe */}
-            <div style={{ flex: 1, padding: '16px', minHeight: '520px', backgroundColor: '#F9FAFB' }}>
-              <iframe
-                title="Invoice Preview"
-                srcDoc={getInvoicePrintHtml(
-                  activeInvoice,
-                  companies.find((c) => c.id === activeInvoice.company_id),
-                  plans.find((p) => p.name === activeInvoice.plan_name)
-                )}
-                style={{ width: '100%', height: '560px', border: '1px solid #E6E9EE', borderRadius: '12px', backgroundColor: '#FFFFFF' }}
-              />
-            </div>
-          </div>
-        </div>
+        <InvoiceDetailModal
+          invoice={activeInvoice}
+          onClose={() => setActiveInvoice(null)}
+          onMarkPaid={handleMarkPaid}
+          isSuperadmin={true}
+          busy={busy}
+        />
       )}
     </div>
   );

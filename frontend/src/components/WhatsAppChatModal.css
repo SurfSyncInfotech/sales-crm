@@ -491,6 +491,11 @@ body.wa-modal-active [class*="jarvis-dock"] {
   font-weight: 600;
 }
 
+.wa-offline-text {
+  color: #8696A0;
+  font-weight: 500;
+}
+
 .wa-lead-tag {
   font-size: 0.65rem;
   font-weight: 700;

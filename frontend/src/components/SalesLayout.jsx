@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { salesApi, getBackendMediaUrl, applyBrandTheme } from '../api/client';
+import { subscribeLiveSync } from '../services/liveSyncService';
 import {
   LayoutGrid,
   Users,
@@ -19,18 +21,38 @@ import NotificationBell from './NotificationBell';
 import JarvisHUD from './JarvisHUD';
 
 const links = [
-  { to: '/sales', label: 'Dashboard', end: true, icon: <LayoutGrid size={18} /> },
-  { to: '/sales/leads', label: 'Leads', icon: <Users size={18} /> },
-  { to: '/sales/pipeline', label: 'Sales Pipeline', icon: <Kanban size={18} /> },
-  { to: '/sales/invoices', label: 'Invoices', icon: <ReceiptText size={18} /> },
-  { to: '/sales/reminders', label: 'Auto-Reminders', icon: <Clock size={18} /> },
-  { to: '/sales/feedback', label: 'Feedback Logs', icon: <MessageSquareText size={18} /> },
+  { to: '/sales', label: 'Dashboard', id: 'dashboard', end: true, icon: <LayoutGrid size={18} /> },
+  { to: '/sales/leads', label: 'Leads', id: 'leads', icon: <Users size={18} /> },
+  { to: '/sales/pipeline', label: 'Sales Pipeline', id: 'pipeline', icon: <Kanban size={18} /> },
+  { to: '/sales/invoices', label: 'Invoices', id: 'invoices', icon: <ReceiptText size={18} /> },
+  { to: '/sales/reminders', label: 'Auto-Reminders', id: 'reminders', icon: <Clock size={18} /> },
+  { to: '/sales/feedback', label: 'Feedback Logs', id: 'feedback', icon: <MessageSquareText size={18} /> },
 ];
 
 export default function SalesLayout() {
   const { user, logout, companyUser } = useAuth('sales');
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [stats, setStats] = useState({});
+
+  const loadStats = useCallback(async () => {
+    try {
+      const res = await salesApi.stats();
+      if (res) setStats(res);
+    } catch {
+      // silent
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStats();
+    const unsubscribe = subscribeLiveSync(loadStats);
+    const interval = setInterval(loadStats, 20000);
+    return () => {
+      unsubscribe?.();
+      clearInterval(interval);
+    };
+  }, [loadStats]);
 
   function handleLogout() {
     logout();
@@ -50,6 +72,15 @@ export default function SalesLayout() {
       .toUpperCase()
     : 'SR';
 
+  // Dynamic Company Branding
+  const brandColor = user?.company?.primary_color || companyUser?.company?.primary_color || '#F68713';
+  const brandLogo = getBackendMediaUrl(user?.company?.logo_url || companyUser?.company?.logo_url) || '/patronping-logo.png';
+  const companyTitle = user?.company?.name || companyUser?.company?.name || 'Sales Portal';
+
+  useEffect(() => {
+    applyBrandTheme(brandColor);
+  }, [brandColor]);
+
   return (
     <div className="sales-workspace-root" style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#F6F7F9', fontFamily: "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
       {/* Mobile Backdrop */}
@@ -61,7 +92,7 @@ export default function SalesLayout() {
             inset: 0,
             backgroundColor: 'rgba(11, 15, 20, 0.65)',
             backdropFilter: 'blur(3px)',
-            zIndex: 49,
+            zIndex: 9998,
           }}
         />
       )}
@@ -81,17 +112,21 @@ export default function SalesLayout() {
           borderRight: '1px solid #E6E9EE',
           boxSizing: 'border-box',
           padding: '1.25rem 1rem',
-          zIndex: 50,
+          zIndex: mobileMenuOpen ? 9999 : 50,
           transition: 'transform 0.25s ease-in-out',
         }}
         className={`sales-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}
       >
         {/* Brand Logo & Mobile Close */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', paddingLeft: '0.25rem' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
             <img
-              src="/patronping-logo.png"
-              alt="PatronPing"
+              src={brandLogo}
+              alt={companyTitle}
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = '/patronping-logo.png';
+              }}
               style={{
                 height: '38px',
                 width: 'auto',
@@ -100,8 +135,8 @@ export default function SalesLayout() {
                 display: 'block',
               }}
             />
-            <div style={{ fontSize: '0.70rem', color: '#000000', fontWeight: '800', letterSpacing: '0.08em', textTransform: 'uppercase', paddingLeft: '2px' }}>
-              Sales Enterprise
+            <div style={{ fontSize: '0.70rem', color: '#000000', fontWeight: '800', letterSpacing: '0.08em', textTransform: 'uppercase', paddingLeft: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '170px' }}>
+              {companyTitle}
             </div>
           </div>
 
@@ -145,8 +180,8 @@ export default function SalesLayout() {
                 fontSize: '0.86rem',
                 fontWeight: isActive ? '700' : '600',
                 textDecoration: 'none',
-                color: isActive ? '#C2410C' : '#475569',
-                backgroundColor: isActive ? '#FFF7ED' : 'transparent',
+                color: isActive ? brandColor : '#475569',
+                backgroundColor: isActive ? `${brandColor}15` : 'transparent',
                 transition: 'all 0.15s ease',
               })}
             >
@@ -160,14 +195,45 @@ export default function SalesLayout() {
                         width: '4px',
                         height: '24px',
                         borderRadius: '0 4px 4px 0',
-                        backgroundColor: '#F68713',
+                        backgroundColor: brandColor,
                       }}
                     />
                   )}
-                  <span style={{ display: 'flex', alignItems: 'center', color: isActive ? '#EA580C' : '#64748B' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', color: isActive ? brandColor : '#64748B' }}>
                     {link.icon}
                   </span>
                   <span>{link.label}</span>
+                  {(() => {
+                    let count = 0;
+                    if (link.id === 'leads') count = Number(stats.pool_leads || stats.available_leads || 0);
+                    else if (link.id === 'pipeline') count = Number(stats.my_leads || 0);
+                    else if (link.id === 'reminders') count = Number(stats.due_reminders || 0);
+                    else if (link.id === 'feedback') count = Number(stats.feedbacks || 0);
+
+                    if (!count || count <= 0) return null;
+                    return (
+                      <span
+                        style={{
+                          marginLeft: 'auto',
+                          minWidth: '20px',
+                          height: '20px',
+                          padding: '0 6px',
+                          borderRadius: '999px',
+                          backgroundColor: brandColor,
+                          color: '#FFFFFF',
+                          fontSize: '0.70rem',
+                          fontWeight: '800',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          lineHeight: 1,
+                          boxShadow: `0 1px 3px ${brandColor}40`,
+                        }}
+                      >
+                        {count > 99 ? '99+' : count}
+                      </span>
+                    );
+                  })()}
                 </>
               )}
             </NavLink>
@@ -413,11 +479,13 @@ export default function SalesLayout() {
             left: 0;
             top: 0;
             bottom: 0;
+            z-index: 9999 !important;
             transform: translateX(-100%);
             box-shadow: 4px 0 24px rgba(0,0,0,0.12);
           }
           .sales-sidebar.mobile-open {
             transform: translateX(0) !important;
+            z-index: 9999 !important;
           }
           .sales-mobile-toggle {
             display: inline-flex !important;

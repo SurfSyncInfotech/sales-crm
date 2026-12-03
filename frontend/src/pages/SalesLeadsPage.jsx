@@ -7,6 +7,7 @@ import QuotationRequestModal from '../components/QuotationRequestModal';
 import WonDealModal from '../components/WonDealModal';
 import LostDealModal from '../components/LostDealModal';
 import WhatsAppChatModal from '../components/WhatsAppChatModal';
+import WhatsAppIcon from '../components/WhatsAppIcon';
 import StatusFeedbackModal from '../components/StatusFeedbackModal';
 import CampaignFilterDropdown from '../components/CampaignFilterDropdown';
 import {
@@ -752,7 +753,7 @@ export default function SalesLeadsPage() {
         <div
           style={{
             backgroundColor: '#FFF3E6',
-            border: '1px solid #F68713',
+            border: '1px solid var(--company-brand-color, #F68713)',
             borderRadius: '8px',
             padding: '0.65rem 1rem',
             display: 'flex',
@@ -1071,7 +1072,7 @@ export default function SalesLeadsPage() {
                               }}
                               title="WhatsApp Chat"
                             >
-                              <MessageSquare size={13} />
+                              <WhatsAppIcon size={14} color="#16A34A" />
                             </button>
                           </>
                         )}

@@ -95,6 +95,10 @@ router.get(['/', ''], async (req, res) => {
       unreadCount: Number(unreadRow?.unread_count || 0),
     });
   } catch (err) {
+    if (['ENETUNREACH', 'ECONNRESET', 'ETIMEDOUT', 'PROTOCOL_CONNECTION_LOST'].includes(err.code)) {
+      console.warn(`[Notifications] Temporary DB network interruption: ${err.code}`);
+      return res.json({ notifications: [], unreadCount: 0 });
+    }
     console.error('Fetch notifications error:', err);
     res.status(500).json({ message: 'Failed to load notifications' });
   }

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import WhatsAppIcon from '../components/WhatsAppIcon';
 import { useSearchParams } from 'react-router-dom';
-import { subscribeLiveSync } from '../services/liveSyncService';
+import { subscribeLiveSync, broadcastLiveUpdate } from '../services/liveSyncService';
 import {
   MessageSquareText,
   Search,
@@ -213,11 +214,41 @@ export default function CompanyFeedbackPage() {
     }
   }, [urlSearch, groupedLeads]);
 
-  function toggleExpand(key) {
+  function toggleExpand(key, group) {
     setExpandedLeads((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      const isExpanding = !next.has(key);
+      if (isExpanding) {
+        next.add(key);
+        // If this lead has unread feedbacks, mark them as read in DB and sync count
+        if (group && Array.isArray(group.feedbacks)) {
+          const hasUnread = group.feedbacks.some((f) => !f.is_admin_read);
+          if (hasUnread) {
+            companyPortalApi
+              .markFeedbacksRead({
+                lead_id: group.lead_id || null,
+                feedback_ids: group.feedbacks.map((f) => f.id),
+              })
+              .then(() => {
+                setFeedbacks((current) =>
+                  current.map((fb) => {
+                    if (
+                      (group.lead_id && fb.lead_id === group.lead_id) ||
+                      group.feedbacks.some((gfb) => gfb.id === fb.id)
+                    ) {
+                      return { ...fb, is_admin_read: 1 };
+                    }
+                    return fb;
+                  })
+                );
+                broadcastLiveUpdate({ action: 'feedbacks:read', lead_id: group.lead_id });
+              })
+              .catch(() => {});
+          }
+        }
+      } else {
+        next.delete(key);
+      }
       return next;
     });
   }
@@ -229,6 +260,16 @@ export default function CompanyFeedbackPage() {
     } else {
       // Expand all
       setExpandedLeads(new Set(groupedLeads.map((g) => g.key)));
+      const unreadIds = feedbacks.filter((fb) => !fb.is_admin_read).map((fb) => fb.id);
+      if (unreadIds.length > 0) {
+        companyPortalApi
+          .markFeedbacksRead({ feedback_ids: unreadIds })
+          .then(() => {
+            setFeedbacks((current) => current.map((fb) => ({ ...fb, is_admin_read: 1 })));
+            broadcastLiveUpdate({ action: 'feedbacks:read' });
+          })
+          .catch(() => {});
+      }
     }
   }
 
@@ -601,7 +642,7 @@ export default function CompanyFeedbackPage() {
                   border: isExpanded ? '1.5px solid #F68713' : '1px solid #E6E9EE',
                   borderRadius: '12px',
                   overflow: 'hidden',
-                  boxShadow: isExpanded ? '0 4px 16px rgba(246,135,19,0.08)' : '0 1px 3px rgba(0,0,0,0.02)',
+                  boxShadow: isExpanded ? '0 4px 16px var(--company-brand-soft, rgba(246,135,19,0.08))' : '0 1px 3px rgba(0,0,0,0.02)',
                   transition: 'all 0.15s ease',
                 }}
               >
@@ -619,7 +660,7 @@ export default function CompanyFeedbackPage() {
                     cursor: 'pointer',
                     userSelect: 'none',
                   }}
-                  onClick={() => toggleExpand(group.key)}
+                  onClick={() => toggleExpand(group.key, group)}
                 >
                   {/* Left: Lead Identity */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: '240px' }}>
@@ -840,14 +881,14 @@ export default function CompanyFeedbackPage() {
                           }}
                           title="Open WhatsApp Chat"
                         >
-                          <MessageSquare size={13} />
+                          <WhatsAppIcon size={14} color="#047857" />
                         </button>
                       </>
                     )}
 
                     <button
                       type="button"
-                      onClick={() => toggleExpand(group.key)}
+                      onClick={() => toggleExpand(group.key, group)}
                       style={{
                         height: '34px',
                         padding: '0 14px',

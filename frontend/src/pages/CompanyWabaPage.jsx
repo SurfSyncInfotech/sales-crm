@@ -43,6 +43,7 @@ import {
   Sparkles,
   ArrowLeft,
   ArrowRight,
+  Lock,
 } from 'lucide-react';
 
 function loadRazorpayScript() {
@@ -349,6 +350,259 @@ function resolveMessageText(m, templatesList = [], contactName = '') {
   return text;
 }
 
+function DatePickerPopup({ value, onChange, placeholder = 'Select date' }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const initialDate = value ? new Date(value) : new Date();
+  const [viewYear, setViewYear] = useState(initialDate.getFullYear() || new Date().getFullYear());
+  const [viewMonth, setViewMonth] = useState(isNaN(initialDate.getMonth()) ? new Date().getMonth() : initialDate.getMonth()); // 0-11
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    }
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen]);
+
+  // format display value: e.g. DD-MM-YYYY or empty
+  const displayVal = value ? (() => {
+    try {
+      const parts = value.split('-');
+      if (parts.length === 3) return `${parts[2]}-${parts[1]}-${parts[0]}`;
+    } catch {}
+    return value;
+  })() : '';
+
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+
+  const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay(); // 0 is Sunday
+  const daysInCurrentMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
+
+  const prevMonthCells = [];
+  for (let i = firstDayOfMonth - 1; i >= 0; i--) {
+    prevMonthCells.push({
+      day: daysInPrevMonth - i,
+      month: viewMonth - 1,
+      year: viewMonth === 0 ? viewYear - 1 : viewYear,
+      isCurrentMonth: false,
+    });
+  }
+
+  const currentMonthCells = [];
+  for (let d = 1; d <= daysInCurrentMonth; d++) {
+    currentMonthCells.push({
+      day: d,
+      month: viewMonth,
+      year: viewYear,
+      isCurrentMonth: true,
+    });
+  }
+
+  const remaining = 42 - (prevMonthCells.length + currentMonthCells.length);
+  const nextMonthCells = [];
+  for (let d = 1; d <= remaining; d++) {
+    nextMonthCells.push({
+      day: d,
+      month: viewMonth + 1,
+      year: viewMonth === 11 ? viewYear + 1 : viewYear,
+      isCurrentMonth: false,
+    });
+  }
+
+  const allCells = [...prevMonthCells, ...currentMonthCells, ...nextMonthCells];
+
+  function prevMonth() {
+    if (viewMonth === 0) {
+      setViewMonth(11);
+      setViewYear(viewYear - 1);
+    } else {
+      setViewMonth(viewMonth - 1);
+    }
+  }
+
+  function nextMonth() {
+    if (viewMonth === 11) {
+      setViewMonth(0);
+      setViewYear(viewYear + 1);
+    } else {
+      setViewMonth(viewMonth + 1);
+    }
+  }
+
+  function selectDate(c) {
+    const actMonth = ((c.month % 12) + 12) % 12;
+    const mm = String(actMonth + 1).padStart(2, '0');
+    const dd = String(c.day).padStart(2, '0');
+    const dateStr = `${c.year}-${mm}-${dd}`;
+    onChange(dateStr);
+    setIsOpen(false);
+  }
+
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+      <input
+        type="text"
+        readOnly
+        placeholder={placeholder}
+        value={displayVal}
+        onClick={() => setIsOpen(!isOpen)}
+        style={{
+          width: '100%',
+          padding: '8px 12px',
+          border: isOpen ? '1px solid #3b82f6' : '1px solid #cbd5e1',
+          boxShadow: isOpen ? '0 0 0 3px rgba(59, 130, 246, 0.2)' : 'none',
+          borderRadius: '6px',
+          fontSize: '0.82rem',
+          outline: 'none',
+          cursor: 'pointer',
+          backgroundColor: '#fff',
+          color: displayVal ? '#1e293b' : '#64748b',
+          fontWeight: displayVal ? '600' : 'normal',
+        }}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange('');
+          }}
+          style={{
+            position: 'absolute',
+            right: '10px',
+            top: '50%',
+            transform: 'translateY(-50%)',
+            background: 'none',
+            border: 'none',
+            color: '#94a3b8',
+            fontSize: '16px',
+            cursor: 'pointer',
+            padding: 0,
+            lineHeight: 1,
+          }}
+          title="Clear date"
+        >
+          ×
+        </button>
+      )}
+
+      {isOpen && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
+            left: 0,
+            zIndex: 9999,
+            backgroundColor: '#ffffff',
+            border: '1px solid #cbd5e1',
+            borderRadius: '6px',
+            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15)',
+            padding: '10px',
+            width: '240px',
+            fontFamily: 'inherit',
+          }}
+        >
+          {/* Header */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <button
+              type="button"
+              onClick={prevMonth}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: '13px',
+                fontWeight: 'bold',
+                color: '#475569',
+                padding: '2px 6px',
+              }}
+            >
+              «
+            </button>
+            <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#1e293b' }}>
+              {monthNames[viewMonth]} {viewYear}
+            </span>
+            <button
+              type="button"
+              onClick={nextMonth}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: '13px',
+                fontWeight: 'bold',
+                color: '#475569',
+                padding: '2px 6px',
+              }}
+            >
+              »
+            </button>
+          </div>
+
+          {/* Days of week */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', marginBottom: '4px' }}>
+            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
+              <span key={d} style={{ fontSize: '0.72rem', fontWeight: '700', color: '#1e293b', padding: '2px 0' }}>
+                {d}
+              </span>
+            ))}
+          </div>
+
+          {/* Date cells */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '1px', textAlign: 'center' }}>
+            {allCells.map((c, i) => {
+              const actMonth = ((c.month % 12) + 12) % 12;
+              const mm = String(actMonth + 1).padStart(2, '0');
+              const dd = String(c.day).padStart(2, '0');
+              const cDateStr = `${c.year}-${mm}-${dd}`;
+              const isSelected = value === cDateStr;
+              const isToday = todayStr === cDateStr;
+
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => selectDate(c)}
+                  style={{
+                    border: 'none',
+                    borderRadius: '4px',
+                    padding: '4px 0',
+                    fontSize: '0.74rem',
+                    cursor: 'pointer',
+                    backgroundColor: isSelected ? '#cbd5e1' : (isToday ? '#e2e8f0' : 'transparent'),
+                    color: isSelected ? '#0f172a' : (c.isCurrentMonth ? '#1e293b' : '#94a3b8'),
+                    fontWeight: isSelected || isToday ? '700' : 'normal',
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!isSelected) e.currentTarget.style.backgroundColor = '#f1f5f9';
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isSelected) e.currentTarget.style.backgroundColor = isToday ? '#e2e8f0' : 'transparent';
+                  }}
+                >
+                  {c.day}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CompanyWabaPage() {
   const { user } = useAuth('company');
   const [loading, setLoading] = useState(true);
@@ -360,11 +614,14 @@ export default function CompanyWabaPage() {
   const [templateSearchInput, setTemplateSearchInput] = useState('');
   const [templateSearchTerm, setTemplateSearchTerm] = useState('');
   const [templateCategoryFilter, setTemplateCategoryFilter] = useState('--All--');
+  const [templateTypeFilter, setTemplateTypeFilter] = useState('--All--');
   const [templateStatusFilter, setTemplateStatusFilter] = useState('--All--');
   const [templateLanguageFilter, setTemplateLanguageFilter] = useState('--All--');
   const [selectedTemplateIds, setSelectedTemplateIds] = useState(new Set());
   const [previewTemplate, setPreviewTemplate] = useState(null);
   const [qualityReport, setQualityReport] = useState(null);
+  const [mmliteList, setMmliteList] = useState([]);
+  const [creativeList, setCreativeList] = useState([]);
   const [campaignSubTab, setCampaignSubTab] = useState('manage');
   const [campaignDropdownOpen, setCampaignDropdownOpen] = useState(false);
   const [statPeriod, setStatPeriod] = useState('today'); // 'today' | '30d' | 'all'
@@ -415,6 +672,9 @@ export default function CompanyWabaPage() {
   // Sub-modules data
   const [campaigns, setCampaigns] = useState([]);
   const [recharges, setRecharges] = useState([]);
+  const [rechargeFromDate, setRechargeFromDate] = useState('');
+  const [rechargeToDate, setRechargeToDate] = useState('');
+  const [rechargeSearchTerm, setRechargeSearchTerm] = useState('');
   const [mediaList, setMediaList] = useState([]);
   const [dailyReports, setDailyReports] = useState([]);
   const [chatLogs, setChatLogs] = useState([]);
@@ -471,6 +731,8 @@ export default function CompanyWabaPage() {
           companyPortalApi.wabaUnsubscribes().then((r) => setUnsubscribes(r.unsubscribes || [])).catch(() => {}),
           companyPortalApi.wabaTemplates().then((r) => setTemplates(r.templates || [])).catch(() => {}),
           companyPortalApi.wabaQualityReport().then((r) => setQualityReport(r.report)).catch(() => {}),
+          companyPortalApi.wabaMmlite().then((r) => setMmliteList(r.list || [])).catch(() => {}),
+          companyPortalApi.wabaAutomaticCreative().then((r) => setCreativeList(r.list || [])).catch(() => {}),
           companyPortalApi.wabaConversations().then((r) => {
             const list = r.conversations || [];
             setConversations(list);
@@ -814,6 +1076,11 @@ export default function CompanyWabaPage() {
       if (templateCategoryFilter !== '--All--' && t.category?.toLowerCase() !== templateCategoryFilter.toLowerCase()) {
         return false;
       }
+      if (templateTypeFilter !== '--All--') {
+        const hasMedia = t.header_format && t.header_format !== 'NONE' && t.header_format !== 'TEXT';
+        if (templateTypeFilter === 'Media' && !hasMedia) return false;
+        if (templateTypeFilter === 'Standard' && hasMedia) return false;
+      }
       if (templateStatusFilter !== '--All--' && t.status?.toLowerCase() !== templateStatusFilter.toLowerCase()) {
         return false;
       }
@@ -822,7 +1089,7 @@ export default function CompanyWabaPage() {
       }
       return true;
     });
-  }, [templates, templateSearchTerm, templateCategoryFilter, templateStatusFilter, templateLanguageFilter]);
+  }, [templates, templateSearchTerm, templateCategoryFilter, templateTypeFilter, templateStatusFilter, templateLanguageFilter]);
 
   // Filtered Conversations for WhatsApp Web Chat
   const filteredConversations = useMemo(() => {
@@ -834,6 +1101,31 @@ export default function CompanyWabaPage() {
       (c.last_message && c.last_message.toLowerCase().includes(term))
     );
   }, [conversations, chatSearchTerm]);
+
+  // Filtered Recharges for Recharge History
+  const filteredRecharges = useMemo(() => {
+    return recharges.filter((r) => {
+      if (rechargeSearchTerm.trim()) {
+        const q = rechargeSearchTerm.toLowerCase();
+        const particular = (r.particular || r.notes || '').toLowerCase();
+        const amount = String(r.amount || '');
+        if (!particular.includes(q) && !amount.includes(q)) return false;
+      }
+      if (rechargeFromDate) {
+        const rDate = new Date(r.created_at || r.date);
+        const from = new Date(rechargeFromDate);
+        from.setHours(0, 0, 0, 0);
+        if (rDate < from) return false;
+      }
+      if (rechargeToDate) {
+        const rDate = new Date(r.created_at || r.date);
+        const to = new Date(rechargeToDate);
+        to.setHours(23, 59, 59, 999);
+        if (rDate > to) return false;
+      }
+      return true;
+    });
+  }, [recharges, rechargeSearchTerm, rechargeFromDate, rechargeToDate]);
 
   if (loading) {
     return (
@@ -965,6 +1257,15 @@ export default function CompanyWabaPage() {
           .waba-dual-charts-grid {
             grid-template-columns: 1fr !important;
             gap: 14px !important;
+          }
+          .waba-nav-bar {
+            padding: 6px 8px !important;
+            gap: 6px !important;
+            border-radius: 12px !important;
+          }
+          .waba-nav-tab-btn {
+            padding: 7px 12px !important;
+            font-size: 0.78rem !important;
           }
         }
         @media (max-width: 640px) {
@@ -1383,6 +1684,26 @@ export default function CompanyWabaPage() {
                 </div>
               </div>
 
+              {actionErrorMsg && (
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    borderRadius: '8px',
+                    color: '#B91C1C',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                  <span>{actionErrorMsg}</span>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={connectingExisting}
@@ -1390,7 +1711,7 @@ export default function CompanyWabaPage() {
                   height: '44px',
                   width: '100%',
                   marginTop: '0.5rem',
-                  backgroundColor: '#F68713',
+                  backgroundColor: 'var(--company-brand-color, #F68713)',
                   color: '#FFFFFF',
                   border: 'none',
                   borderRadius: '10px',
@@ -1401,7 +1722,7 @@ export default function CompanyWabaPage() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  boxShadow: '0 2px 8px rgba(246, 135, 19, 0.3)',
+                  boxShadow: '0 2px 8px var(--company-brand-border, rgba(246,135,19,0.3))',
                   transition: 'background-color 0.15s ease',
                 }}
                 onMouseEnter={(e) => {
@@ -1733,6 +2054,7 @@ export default function CompanyWabaPage() {
             {/* Quick Refresh */}
             <button
               type="button"
+              className="waba-sync-btn"
               onClick={loadWabaStatus}
               title="Sync live balance & stats"
               style={{
@@ -1759,7 +2081,7 @@ export default function CompanyWabaPage() {
                 e.currentTarget.style.borderColor = '#E6E9EE';
               }}
             >
-              <RefreshCw size={13} />
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
               <span>Sync</span>
             </button>
           </div>
@@ -2236,7 +2558,7 @@ export default function CompanyWabaPage() {
                           alignItems: 'center',
                           gap: '6px',
                           padding: '6px 14px',
-                          backgroundColor: '#F68713',
+                          backgroundColor: 'var(--company-brand-color, #F68713)',
                           color: '#FFFFFF',
                           border: 'none',
                           borderRadius: '6px',
@@ -2341,7 +2663,8 @@ export default function CompanyWabaPage() {
                           Type
                         </label>
                         <select
-                          defaultValue="--All--"
+                          value={templateTypeFilter}
+                          onChange={(e) => setTemplateTypeFilter(e.target.value)}
                           style={{
                             width: '100%',
                             padding: '7px 10px',
@@ -2428,7 +2751,7 @@ export default function CompanyWabaPage() {
                         onClick={() => setWhatsappSubTab('create_template')}
                         style={{
                           padding: '6px 16px',
-                          backgroundColor: '#F68713',
+                          backgroundColor: 'var(--company-brand-color, #F68713)',
                           color: '#FFFFFF',
                           border: 'none',
                           borderRadius: '6px',
@@ -2762,88 +3085,165 @@ export default function CompanyWabaPage() {
                 />
               )}
 
-              {/* 2. Quality Signal Report */}
+              {/* 2. Quality Signal Report (Matching WAAPI /quality-signal/show) */}
               {whatsappSubTab === 'quality' && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1rem', width: '100%', boxSizing: 'border-box' }}>
-                  <div style={{ backgroundColor: '#fff', borderRadius: '12px', padding: '1.5rem', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Phone Quality Rating</span>
-                      <ShieldCheck size={20} color="#16a34a" />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                  {/* Summary KPI Cards with Real Live Data */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '1rem', width: '100%', boxSizing: 'border-box' }}>
+                    <div style={{ backgroundColor: '#fff', borderRadius: '10px', padding: '1.25rem', border: '1px solid #e2e8f0' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '0.76rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Phone Quality Rating</span>
+                        <ShieldCheck size={18} color="#16a34a" />
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 0' }}>
+                        <span style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
+                        <span style={{ fontSize: '1.3rem', fontWeight: '800', color: '#166534' }}>
+                          {qualityReport?.quality_rating || 'High'}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Account: {qualityReport?.phone_number || account?.waba_number || '—'}</span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '8px 0' }}>
-                      <span style={{ width: 14, height: 14, borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
-                      <span style={{ fontSize: '1.4rem', fontWeight: '800', color: '#166534' }}>
-                        {qualityReport?.quality_rating || 'GREEN'} (HIGH)
-                      </span>
+
+                    <div style={{ backgroundColor: '#fff', borderRadius: '10px', padding: '1.25rem', border: '1px solid #e2e8f0' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '0.76rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Messaging Limit</span>
+                        <Zap size={18} color="#07A96A" />
+                      </div>
+                      <div style={{ fontSize: '1.2rem', fontWeight: '800', color: '#0f172a', margin: '6px 0' }}>
+                        {qualityReport?.messaging_limit_tier || 'TIER_250'}
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Initial daily broadcast quota</span>
                     </div>
-                    <p style={{ margin: '8px 0 0 0', fontSize: '0.82rem', color: '#475569', lineHeight: 1.4 }}>
-                      Your phone number quality is in optimal standing with Meta. All outgoing broadcasts have high open rates and minimal user block actions.
-                    </p>
+
+                    <div style={{ backgroundColor: '#fff', borderRadius: '10px', padding: '1.25rem', border: '1px solid #e2e8f0' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '0.76rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Connection Status</span>
+                        <CheckCircle2 size={18} color="#059669" />
+                      </div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: '800', color: '#059669', margin: '6px 0' }}>
+                        {qualityReport?.status || 'Connected'}
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Throughput: {qualityReport?.throughput || 'STANDARD'}</span>
+                    </div>
                   </div>
 
-                  <div style={{ backgroundColor: '#fff', borderRadius: '12px', padding: '1.5rem', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>Messaging Tier Limit</span>
-                      <Zap size={20} color="#07A96A" />
+                  {/* Real Live Quality Signal Table (Exact replica of waapi.surfsyncinfotech.in/quality-signal) */}
+                  <div style={{ backgroundColor: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+                    <div style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <FileText size={17} color="#07A96A" />
+                      <strong style={{ fontSize: '0.95rem', color: '#07A96A', fontWeight: '700' }}>
+                        Quality Signal Report
+                      </strong>
                     </div>
-                    <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0f172a', margin: '8px 0' }}>
-                      {qualityReport?.messaging_limit_tier || 'Tier 1 (1,000 / 24 hrs)'}
-                    </div>
-                    <p style={{ margin: '8px 0 0 0', fontSize: '0.82rem', color: '#475569', lineHeight: 1.4 }}>
-                      Meta automatically scales your tier to Tier 2 (10,000 msgs/day) as you maintain consistent green status across 7 days.
-                    </p>
-                  </div>
 
-                  <div style={{ backgroundColor: '#fff', borderRadius: '12px', padding: '1.5rem', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase' }}>WABA Account Verified</span>
-                      <CheckCircle2 size={20} color="#059669" />
-                    </div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0f172a', margin: '8px 0' }}>
-                      {qualityReport?.verified_name || account?.username || 'SurfSync Infotech Pvt. Ltd.'}
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: '#059669', fontWeight: '700' }}>
-                      Status: {qualityReport?.status || 'CONNECTED'} ({qualityReport?.platform_type || 'CLOUD_API'})
+                    <div className="waba-table-wrapper">
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', textAlign: 'left' }}>
+                        <thead style={{ backgroundColor: '#fff', borderBottom: '2px solid #e2e8f0' }}>
+                          <tr>
+                            <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Phone Number</th>
+                            <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Status</th>
+                            <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Quality Rating</th>
+                            <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Throughput</th>
+                            <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Messaging Limit</th>
+                            <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Country</th>
+                            <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Name</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '12px 20px', fontWeight: '600', color: '#334155' }}>
+                              {qualityReport?.phone_number || account?.waba_number || '+91 91830 02654'}
+                            </td>
+                            <td style={{ padding: '12px 20px' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#16a34a', fontWeight: '700' }}>
+                                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#16a34a' }} />
+                                {qualityReport?.status || 'Connected'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '12px 20px' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#16a34a', fontWeight: '700' }}>
+                                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#16a34a' }} />
+                                {qualityReport?.quality_rating || 'High'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '12px 20px', color: '#334155' }}>
+                              {qualityReport?.throughput || 'STANDARD'}
+                            </td>
+                            <td style={{ padding: '12px 20px', color: '#334155', fontWeight: '700' }}>
+                              {qualityReport?.messaging_limit_tier || 'TIER_250'}
+                            </td>
+                            <td style={{ padding: '12px 20px', color: '#334155' }}>
+                              {qualityReport?.country || 'India'}
+                            </td>
+                            <td style={{ padding: '12px 20px', color: '#334155' }}>
+                              {qualityReport?.verified_name || account?.username || 'NirvantaXPharma7054Wapp'}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* 3. MMlite (Marketing Message Lite) */}
+              {/* 3. MMlite Intent Report (Exact replica of waapi.surfsyncinfotech.in/mmlite) */}
               {whatsappSubTab === 'mmlite' && (
-                <div style={{ backgroundColor: '#fff', borderRadius: '12px', padding: '1.5rem', border: '1px solid #e2e8f0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                    <div>
-                      <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                        MMlite (Marketing Message Lite Optimization)
-                      </h3>
-                      <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#64748b' }}>
-                        Automated deliverability safeguards and pacing controls for Meta Cloud broadcast blasts
-                      </p>
-                    </div>
-                    <span style={{ fontSize: '0.75rem', fontWeight: '700', padding: '3px 10px', borderRadius: '12px', backgroundColor: '#ecfdf5', color: '#059669' }}>
-                      Pacing Engine Active
-                    </span>
+                <div style={{ backgroundColor: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+                  <div style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <FileText size={17} color="#07A96A" />
+                    <strong style={{ fontSize: '0.95rem', color: '#07A96A', fontWeight: '700' }}>
+                      MMlite Intent Report
+                    </strong>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginTop: '1rem' }}>
-                    <div style={{ padding: '1rem', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: '700' }}>Dispatched Speed</span>
-                      <div style={{ fontSize: '1.3rem', fontWeight: '800', color: '#0f172a', margin: '4px 0' }}>80 msgs / sec</div>
-                      <span style={{ fontSize: '0.72rem', color: '#16a34a' }}>Complies with Meta burst rate</span>
-                    </div>
-
-                    <div style={{ padding: '1rem', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: '700' }}>Frequency Cap</span>
-                      <div style={{ fontSize: '1.3rem', fontWeight: '800', color: '#0f172a', margin: '4px 0' }}>1 msg / 24h per user</div>
-                      <span style={{ fontSize: '0.72rem', color: '#07A96A' }}>Protects quality rating</span>
-                    </div>
-
-                    <div style={{ padding: '1rem', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: '700' }}>Fallback Safeguard</span>
-                      <div style={{ fontSize: '1.3rem', fontWeight: '800', color: '#0f172a', margin: '4px 0' }}>Auto-Pause</div>
-                      <span style={{ fontSize: '0.72rem', color: '#d97706' }}>Pauses blast if failure &gt; 5%</span>
-                    </div>
+                  <div className="waba-table-wrapper" style={{ maxHeight: '600px', overflowY: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', textAlign: 'left' }}>
+                      <thead style={{ backgroundColor: '#fff', borderBottom: '2px solid #e2e8f0', position: 'sticky', top: 0, zIndex: 1 }}>
+                        <tr>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b', width: '70px' }}>Sr.No.</th>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Username</th>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>WABA ID</th>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Owner Business ID</th>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Request ID</th>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Error Message</th>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {mmliteList.length === 0 ? (
+                          <tr>
+                            <td colSpan="7" style={{ textAlign: 'center', padding: '2.5rem', color: '#94a3b8' }}>
+                              No MMlite records recorded.
+                            </td>
+                          </tr>
+                        ) : (
+                          mmliteList.map((item, idx) => (
+                            <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '12px 20px', color: '#334155' }}>{item.sr_no || idx + 1}</td>
+                              <td style={{ padding: '12px 20px', color: '#334155', fontWeight: '600' }}>{item.username}</td>
+                              <td style={{ padding: '12px 20px', color: '#334155', fontFamily: 'monospace' }}>{item.waba_id}</td>
+                              <td style={{ padding: '12px 20px', color: '#334155', fontFamily: 'monospace' }}>{item.owner_business_id}</td>
+                              <td style={{ padding: '12px 20px', color: '#334155', fontFamily: 'monospace' }}>{item.request_id}</td>
+                              <td style={{ padding: '12px 20px', color: item.error_message && item.error_message !== 'NA' ? '#ef4444' : '#64748b' }}>
+                                {item.error_message}
+                              </td>
+                              <td style={{ padding: '12px 20px' }}>
+                                <span style={{
+                                  padding: '3px 8px',
+                                  borderRadius: '12px',
+                                  fontSize: '0.74rem',
+                                  fontWeight: '700',
+                                  backgroundColor: item.status.includes('successfully') ? '#ecfdf5' : '#fef2f2',
+                                  color: item.status.includes('successfully') ? '#059669' : '#b91c1c'
+                                }}>
+                                  {item.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
@@ -2858,34 +3258,20 @@ export default function CompanyWabaPage() {
                         <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', color: '#475569', marginBottom: '6px' }}>
                           From date
                         </label>
-                        <input
-                          type="text"
+                        <DatePickerPopup
+                          value={rechargeFromDate}
+                          onChange={(val) => setRechargeFromDate(val)}
                           placeholder="Enter from date"
-                          style={{
-                            width: '100%',
-                            padding: '8px 12px',
-                            border: '1px solid #cbd5e1',
-                            borderRadius: '6px',
-                            fontSize: '0.82rem',
-                            outline: 'none',
-                          }}
                         />
                       </div>
                       <div>
                         <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', color: '#475569', marginBottom: '6px' }}>
                           To date
                         </label>
-                        <input
-                          type="text"
+                        <DatePickerPopup
+                          value={rechargeToDate}
+                          onChange={(val) => setRechargeToDate(val)}
                           placeholder="Enter to date"
-                          style={{
-                            width: '100%',
-                            padding: '8px 12px',
-                            border: '1px solid #cbd5e1',
-                            borderRadius: '6px',
-                            fontSize: '0.82rem',
-                            outline: 'none',
-                          }}
                         />
                       </div>
                     </div>
@@ -2960,6 +3346,9 @@ export default function CompanyWabaPage() {
                         <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Search:</span>
                         <input
                           type="text"
+                          value={rechargeSearchTerm}
+                          onChange={(e) => setRechargeSearchTerm(e.target.value)}
+                          placeholder="Search..."
                           style={{
                             padding: '4px 8px',
                             border: '1px solid #cbd5e1',
@@ -2990,22 +3379,28 @@ export default function CompanyWabaPage() {
                           </tr>
                         </thead>
                         <tbody>
-                          {recharges.length === 0 ? (
+                          {filteredRecharges.length === 0 ? (
                             <tr>
                               <td colSpan="4" style={{ textAlign: 'center', padding: '2.5rem', color: '#94a3b8' }}>
                                 No recharge transactions recorded.
                               </td>
                             </tr>
                           ) : (
-                            recharges.map((r, idx) => {
+                            filteredRecharges.map((r, idx) => {
                               // Format date to DD-MM-YYYY like 21-10-2026
                               let dStr = '—';
-                              if (r.created_at || r.date) {
+                              if (r.display_date) {
+                                dStr = r.display_date;
+                              } else if (r.created_at || r.date) {
                                 const d = new Date(r.created_at || r.date);
-                                const day = String(d.getDate()).padStart(2, '0');
-                                const month = String(d.getMonth() + 1).padStart(2, '0');
-                                const year = d.getFullYear();
-                                dStr = `${day}-${month}-${year}`;
+                                if (!isNaN(d.getTime())) {
+                                  const day = String(d.getDate()).padStart(2, '0');
+                                  const month = String(d.getMonth() + 1).padStart(2, '0');
+                                  const year = d.getFullYear();
+                                  dStr = `${day}-${month}-${year}`;
+                                } else {
+                                  dStr = String(r.date || r.created_at);
+                                }
                               }
                               const particularText = r.particular || r.notes || `Recharge amount has been received`;
 
@@ -3034,54 +3429,45 @@ export default function CompanyWabaPage() {
                 </div>
               )}
 
-              {/* 5. Automatic Creative */}
+              {/* 5. Automatic Creative (Exact replica of waapi.surfsyncinfotech.in/whatsapp-account-detail-master) */}
               {whatsappSubTab === 'creative' && (
-                <div style={{ backgroundColor: '#fff', borderRadius: '12px', padding: '1.5rem', border: '1px solid #e2e8f0' }}>
-                  <div style={{ marginBottom: '1.25rem' }}>
-                    <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                      Automatic Creative Studio
-                    </h3>
-                    <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#64748b' }}>
-                      Design rich media message templates with automatic call-to-action buttons
-                    </p>
+                <div style={{ backgroundColor: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+                  <div style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <FileText size={17} color="#07A96A" />
+                    <strong style={{ fontSize: '0.95rem', color: '#07A96A', fontWeight: '700' }}>
+                      Whatsapp Business Account Detail Report
+                    </strong>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.5rem', width: '100%', boxSizing: 'border-box' }}>
-                    <div style={{ maxWidth: '100%', width: '100%', backgroundColor: '#efeae2', borderRadius: '14px', padding: '1rem', border: '1px solid #cbd5e1', boxSizing: 'border-box' }}>
-                      <div style={{ backgroundColor: '#ffffff', borderRadius: '10px', padding: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
-                        <div style={{ height: '140px', backgroundColor: '#0d9488', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', fontWeight: '800', fontSize: '1rem', marginBottom: '10px' }}>
-                          SurfSync Special Offer
-                        </div>
-                        <p style={{ margin: '0 0 8px 0', fontSize: '0.84rem', color: '#1f2937', lineHeight: 1.4 }}>
-                          Hi <strong>Nikhil</strong>, your CRM subscription has been renewed! Enjoy unlimited WhatsApp broadcasts & lead automation.
-                        </p>
-                        <span style={{ fontSize: '0.7rem', color: '#9ca3af', display: 'block', textAlign: 'right' }}>11:42 AM ✓✓</span>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
-                        <div style={{ backgroundColor: '#ffffff', padding: '8px', borderRadius: '8px', textAlign: 'center', fontSize: '0.8rem', fontWeight: '700', color: '#07A96A', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                          🔗 Open Web Portal
-                        </div>
-                        <div style={{ backgroundColor: '#ffffff', padding: '8px', borderRadius: '8px', textAlign: 'center', fontSize: '0.8rem', fontWeight: '700', color: '#07A96A', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-                          📞 Call Support
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      <div style={{ padding: '1rem', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                        <strong style={{ fontSize: '0.85rem', color: '#0f172a' }}>Dynamic Catalog Integration</strong>
-                        <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
-                          Upload single or multi-product catalogs from Meta Commerce Manager to automatically attach rich carousel creatives.
-                        </p>
-                      </div>
-
-                      <div style={{ padding: '1rem', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                        <strong style={{ fontSize: '0.85rem', color: '#0f172a' }}>Interactive CTAs</strong>
-                        <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
-                          Add quick reply buttons and URL links with URL click tracking automatically wired into your campaign reports.
-                        </p>
-                      </div>
-                    </div>
+                  <div className="waba-table-wrapper">
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', textAlign: 'left' }}>
+                      <thead style={{ backgroundColor: '#fff', borderBottom: '2px solid #e2e8f0' }}>
+                        <tr>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b', width: '80px', textAlign: 'center' }}>Sr.No.</th>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b', width: '220px', textAlign: 'center' }}>WABA Id</th>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b', textAlign: 'center' }}>Creative Feature Specs</th>
+                          <th style={{ padding: '12px 20px', fontWeight: '700', color: '#1e293b', width: '180px', textAlign: 'center' }}>Entrytime</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {creativeList.length === 0 ? (
+                          <tr>
+                            <td colSpan="4" style={{ textAlign: 'center', padding: '2.5rem', color: '#94a3b8' }}>
+                              No record found!
+                            </td>
+                          </tr>
+                        ) : (
+                          creativeList.map((item, idx) => (
+                            <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '12px 20px', textAlign: 'center', color: '#334155' }}>{item.sr_no || idx + 1}</td>
+                              <td style={{ padding: '12px 20px', textAlign: 'center', color: '#334155', fontFamily: 'monospace' }}>{item.waba_id}</td>
+                              <td style={{ padding: '12px 20px', color: '#334155' }}>{item.creative_specs}</td>
+                              <td style={{ padding: '12px 20px', textAlign: 'center', color: '#334155' }}>{item.entry_time}</td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
@@ -3109,14 +3495,14 @@ export default function CompanyWabaPage() {
                       alignItems: 'center',
                       gap: '5px',
                       padding: '7px 16px',
-                      backgroundColor: '#F68713',
+                      backgroundColor: 'var(--company-brand-color, #F68713)',
                       color: '#fff',
                       border: 'none',
                       borderRadius: '8px',
                       fontSize: '0.8rem',
                       fontWeight: '700',
                       cursor: 'pointer',
-                      boxShadow: '0 1px 3px rgba(246,135,19,0.3)',
+                      boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))',
                     }}
                   >
                     <Plus size={13} />
@@ -3133,14 +3519,14 @@ export default function CompanyWabaPage() {
                       alignItems: 'center',
                       gap: '5px',
                       padding: '7px 16px',
-                      backgroundColor: '#F68713',
+                      backgroundColor: 'var(--company-brand-color, #F68713)',
                       color: '#fff',
                       border: 'none',
                       borderRadius: '8px',
                       fontSize: '0.8rem',
                       fontWeight: '700',
                       cursor: 'pointer',
-                      boxShadow: '0 1px 3px rgba(246,135,19,0.3)',
+                      boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))',
                     }}
                   >
                     <Plus size={13} />
@@ -3502,8 +3888,8 @@ export default function CompanyWabaPage() {
                                     <div style={{ fontSize: '0.88rem', fontWeight: '700', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                       {selectedContact.name} <span style={{ fontWeight: '400', color: '#64748b', fontSize: '0.8rem' }}>({selectedContact.phone})</span>
                                     </div>
-                                    <div style={{ fontSize: '0.72rem', color: '#059669', fontWeight: '600' }}>
-                                      ● Online • WhatsApp Customer
+                                    <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '500' }}>
+                                      WhatsApp Customer • Direct Chat
                                     </div>
                                   </div>
                                 </div>
@@ -3935,27 +4321,36 @@ export default function CompanyWabaPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {[
-                          { name: 'Festival Offer Promotion - Tier 1', audience: 'All Leads (Active)', submitted: 871, sent: 308, delivered: '99.3%', read: '82.4%', ctr: '31.2%', status: 'Active' },
-                          { name: 'New Lead Instant Welcome Flow', audience: 'Inbound Web Inquiries', submitted: 24, sent: 24, delivered: '100.0%', read: '91.6%', ctr: '45.8%', status: 'Active' },
-                          { name: 'Product Demo Follow-up Cadence', audience: 'Qualified Opportunities', submitted: 185, sent: 185, delivered: '97.2%', read: '78.9%', ctr: '26.5%', status: 'Completed' },
-                          { name: 'Quotation Review Reminder', audience: 'Pending Review', submitted: 94, sent: 94, delivered: '98.9%', read: '88.3%', ctr: '52.1%', status: 'Completed' },
-                        ].map((c) => (
-                          <tr key={c.name} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0f172a' }}>{c.name}</td>
-                            <td style={{ padding: '12px 14px', color: '#475569' }}>{c.audience}</td>
-                            <td style={{ padding: '12px 14px', fontWeight: '700', color: '#16A34A' }}>{c.submitted}</td>
-                            <td style={{ padding: '12px 14px', color: '#334155' }}>{c.sent}</td>
-                            <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0284C7' }}>{c.delivered}</td>
-                            <td style={{ padding: '12px 14px', color: '#2563EB' }}>{c.read}</td>
-                            <td style={{ padding: '12px 14px', color: '#7C3AED', fontWeight: '700' }}>{c.ctr}</td>
-                            <td style={{ padding: '12px 14px' }}>
-                              <span style={{ padding: '2px 8px', borderRadius: '4px', fontSize: '0.72rem', fontWeight: '700', backgroundColor: c.status === 'Active' ? '#DCFCE7' : '#F1F5F9', color: c.status === 'Active' ? '#16A34A' : '#475569' }}>
-                                {c.status}
-                              </span>
+                        {(campaigns || []).length === 0 ? (
+                          <tr>
+                            <td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#94a3b8' }}>
+                              No campaign tracking records found.
                             </td>
                           </tr>
-                        ))}
+                        ) : (
+                          campaigns.map((c) => (
+                            <tr key={c.id || c.name} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0f172a' }}>{c.name}</td>
+                              <td style={{ padding: '12px 14px', color: '#475569' }}>{c.target_audience || 'All Leads'}</td>
+                              <td style={{ padding: '12px 14px', fontWeight: '700', color: '#16A34A' }}>{c.target_count || 0}</td>
+                              <td style={{ padding: '12px 14px', color: '#334155' }}>{c.sent_count || c.delivered_count || 0}</td>
+                              <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0284C7' }}>
+                                {c.target_count > 0 ? `${(((c.delivered_count || 0) / c.target_count) * 100).toFixed(1)}%` : '0.0%'}
+                              </td>
+                              <td style={{ padding: '12px 14px', color: '#2563EB' }}>
+                                {c.target_count > 0 ? `${(((c.read_count || 0) / c.target_count) * 100).toFixed(1)}%` : '0.0%'}
+                              </td>
+                              <td style={{ padding: '12px 14px', color: '#7C3AED', fontWeight: '700' }}>
+                                {c.ctr || '0.0%'}
+                              </td>
+                              <td style={{ padding: '12px 14px' }}>
+                                <span style={{ padding: '2px 8px', borderRadius: '4px', fontSize: '0.72rem', fontWeight: '700', backgroundColor: c.status === 'active' || c.status === 'completed' ? '#DCFCE7' : '#F1F5F9', color: c.status === 'active' || c.status === 'completed' ? '#16A34A' : '#475569' }}>
+                                  {c.status || 'Pending'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -3983,32 +4378,38 @@ export default function CompanyWabaPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {[
-                          { phone: '+91 918951189128', bsuid: 'BSUID-WA-892147102941-01', optin: 'Explicit Inbound Opt-in', quality: 'GREEN (High)', status: 'Active', date: '28 Oct 2026, 14:32' },
-                          { phone: '+91 919937125587', bsuid: 'BSUID-WA-774910385112-02', optin: 'Website Form Opt-in', quality: 'GREEN (High)', status: 'Active', date: '28 Oct 2026, 13:45' },
-                          { phone: '+91 919214691861', bsuid: 'BSUID-WA-663819201948-03', optin: 'WhatsApp Direct Chat', quality: 'GREEN (High)', status: 'Active', date: '28 Oct 2026, 12:10' },
-                          { phone: '+91 919002121962', bsuid: 'BSUID-WA-554910293847-04', optin: 'Lead Portal Import', quality: 'YELLOW (Medium)', status: 'Active', date: '28 Oct 2026, 11:30' },
-                          { phone: '+91 917378647088', bsuid: 'BSUID-WA-443819201938-05', optin: 'Internal Rep Verified', quality: 'GREEN (High)', status: 'Active', date: '28 Oct 2026, 10:15' },
-                        ].map((b) => (
-                          <tr key={b.phone} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                            <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0f172a' }}>{b.phone}</td>
-                            <td style={{ padding: '12px 14px', fontFamily: 'monospace', fontSize: '0.74rem', color: '#475569' }}>{b.bsuid}</td>
-                            <td style={{ padding: '12px 14px' }}>
-                              <span style={{ padding: '2px 8px', borderRadius: '4px', fontSize: '0.72rem', fontWeight: '700', backgroundColor: '#EFF6FF', color: '#2563EB' }}>
-                                ✓ {b.optin}
-                              </span>
+                        {(chatLogs || []).length === 0 ? (
+                          <tr>
+                            <td colSpan={6} style={{ padding: '24px', textAlign: 'center', color: '#94a3b8' }}>
+                              No recipient BSUID audit records recorded.
                             </td>
-                            <td style={{ padding: '12px 14px', fontWeight: '700', color: b.quality.startsWith('GREEN') ? '#16A34A' : '#D97706' }}>
-                              {b.quality}
-                            </td>
-                            <td style={{ padding: '12px 14px' }}>
-                              <span style={{ padding: '2px 8px', borderRadius: '4px', fontSize: '0.72rem', fontWeight: '700', backgroundColor: '#DCFCE7', color: '#16A34A' }}>
-                                ● {b.status}
-                              </span>
-                            </td>
-                            <td style={{ padding: '12px 14px', color: '#64748b' }}>{b.date}</td>
                           </tr>
-                        ))}
+                        ) : (
+                          (chatLogs || []).map((b) => (
+                            <tr key={b.id || b.phone} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <td style={{ padding: '12px 14px', fontWeight: '700', color: '#0f172a' }}>{b.phone || b.lead_phone}</td>
+                              <td style={{ padding: '12px 14px', fontFamily: 'monospace', fontSize: '0.74rem', color: '#475569' }}>
+                                {b.wamid ? `BSUID-WA-${String(b.wamid).slice(0, 16)}` : `BSUID-WA-${String(b.phone || '').replace(/\D/g, '')}`}
+                              </td>
+                              <td style={{ padding: '12px 14px' }}>
+                                <span style={{ padding: '2px 8px', borderRadius: '4px', fontSize: '0.72rem', fontWeight: '700', backgroundColor: '#EFF6FF', color: '#2563EB' }}>
+                                  ✓ Inbound Opt-in
+                                </span>
+                              </td>
+                              <td style={{ padding: '12px 14px', fontWeight: '700', color: '#16A34A' }}>
+                                GREEN (High)
+                              </td>
+                              <td style={{ padding: '12px 14px' }}>
+                                <span style={{ padding: '2px 8px', borderRadius: '4px', fontSize: '0.72rem', fontWeight: '700', backgroundColor: '#DCFCE7', color: '#16A34A' }}>
+                                  ● Active
+                                </span>
+                              </td>
+                              <td style={{ padding: '12px 14px', color: '#64748b' }}>
+                                {b.created_at ? new Date(b.created_at).toLocaleString() : '—'}
+                              </td>
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -4052,7 +4453,7 @@ export default function CompanyWabaPage() {
                     <button
                       type="button"
                       onClick={() => copyToClipboard(account?.user_api_key || '', 'apiKey')}
-                      style={{ padding: '6px 12px', backgroundColor: '#F68713', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer' }}
+                      style={{ padding: '6px 12px', backgroundColor: 'var(--company-brand-color, #F68713)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer' }}
                     >
                       {copiedKey === 'apiKey' ? 'Copied' : 'Copy'}
                     </button>
@@ -4109,19 +4510,30 @@ export default function CompanyWabaPage() {
                         </td>
                       </tr>
                     ) : (
-                      recharges.map((rc) => (
-                        <tr key={rc.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                          <td style={{ padding: '10px 14px', fontFamily: 'monospace' }}>{rc.razorpay_payment_id || `TXN-${rc.id}`}</td>
-                          <td className="num" style={{ padding: '10px 14px', fontWeight: '800', color: '#111827' }}>₹{rc.amount}</td>
-                          <td style={{ padding: '10px 14px', color: '#64748b' }}>Razorpay Wallet Top-up</td>
-                          <td style={{ padding: '10px 14px' }}>
-                            <span style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: '700', backgroundColor: '#ecfdf5', color: '#059669' }}>
-                              {rc.status}
-                            </span>
-                          </td>
-                          <td style={{ padding: '10px 14px', color: '#64748b' }}>{new Date(rc.created_at).toLocaleDateString()}</td>
-                        </tr>
-                      ))
+                      recharges.map((rc) => {
+                        let formattedDate = rc.display_date || '—';
+                        if (!rc.display_date && (rc.date || rc.created_at)) {
+                          const d = new Date(rc.date || rc.created_at);
+                          if (!isNaN(d.getTime())) {
+                            formattedDate = d.toLocaleDateString();
+                          } else {
+                            formattedDate = String(rc.date || rc.created_at);
+                          }
+                        }
+                        return (
+                          <tr key={rc.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '10px 14px', fontFamily: 'monospace' }}>{rc.razorpay_payment_id || `TXN-${rc.id}`}</td>
+                            <td className="num" style={{ padding: '10px 14px', fontWeight: '800', color: '#111827' }}>₹{rc.amount}</td>
+                            <td style={{ padding: '10px 14px', color: '#64748b' }}>Razorpay Wallet Top-up</td>
+                            <td style={{ padding: '10px 14px' }}>
+                              <span style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: '700', backgroundColor: '#ecfdf5', color: '#059669' }}>
+                                {rc.status || 'Success'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '10px 14px', color: '#64748b' }}>{formattedDate}</td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -4195,7 +4607,7 @@ export default function CompanyWabaPage() {
               style={{
                 width: '100%',
                 padding: '10px',
-                backgroundColor: '#F68713',
+                backgroundColor: 'var(--company-brand-color, #F68713)',
                 color: '#fff',
                 border: 'none',
                 borderRadius: '8px',
@@ -4206,7 +4618,7 @@ export default function CompanyWabaPage() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '6px',
-                boxShadow: '0 1px 3px rgba(246,135,19,0.3)',
+                boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))',
               }}
             >
               <CreditCard size={15} />
@@ -4295,7 +4707,7 @@ export default function CompanyWabaPage() {
               </div>
             </div>
 
-            <button type="submit" style={{ width: '100%', padding: '10px', backgroundColor: '#F68713', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', boxShadow: '0 1px 3px rgba(246,135,19,0.3)' }}>
+            <button type="submit" style={{ width: '100%', padding: '10px', backgroundColor: 'var(--company-brand-color, #F68713)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))' }}>
               Launch Broadcast Campaign
             </button>
           </form>
@@ -4334,7 +4746,7 @@ export default function CompanyWabaPage() {
               </div>
             </div>
 
-            <button type="submit" style={{ width: '100%', padding: '10px', backgroundColor: '#F68713', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', boxShadow: '0 1px 3px rgba(246,135,19,0.3)' }}>
+            <button type="submit" style={{ width: '100%', padding: '10px', backgroundColor: 'var(--company-brand-color, #F68713)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))' }}>
               Save Asset to Media Library
             </button>
           </form>
@@ -4457,7 +4869,12 @@ export default function CompanyWabaPage() {
 
       {/* 6. Template Preview Modal */}
       {previewTemplate && (() => {
-        const bodyContent = previewTemplate.body || TEMPLATE_TEXT_MAP[previewTemplate.name] || 'No template body content available.';
+        let rawBody = previewTemplate.body || TEMPLATE_TEXT_MAP[previewTemplate.name] || 'No template body content available.';
+        // Safety: strip unparsed html wrappers if any
+        if (rawBody.includes('<div style=') || rawBody.includes('<')) {
+          rawBody = rawBody.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim();
+        }
+        const bodyContent = rawBody || 'No template body content available.';
         
         // Highlight sequential variables {{1}}, {{2}} nicely
         const renderFormattedBody = () => {

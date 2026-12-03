@@ -147,7 +147,11 @@ async function processDueReminders() {
       }
     }
   } catch (err) {
-    console.error('[Auto-Reminder] Worker cycle error:', err.message);
+    if (['ENETUNREACH', 'ECONNRESET', 'ETIMEDOUT', 'PROTOCOL_CONNECTION_LOST'].includes(err.code)) {
+      console.warn(`[Auto-Reminder] Database connection momentarily interrupted (${err.code}). Will retry next cycle in 30s.`);
+    } else {
+      console.error('[Auto-Reminder] Worker cycle error:', err.message);
+    }
   }
 }
 

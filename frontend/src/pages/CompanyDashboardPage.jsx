@@ -26,6 +26,13 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { subscribeLiveSync } from '../services/liveSyncService';
 
+function formatDate(val) {
+  if (!val) return '—';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
 const QUICK = [
   { to: '/company/leads', icon: Inbox, title: 'Lead Directory', text: 'Central lead pool & sources', color: '#0B6BE6', bg: '#EFF6FF' },
   { to: '/company/pipeline', icon: KanbanSquare, title: 'Sales Pipeline', text: 'Stage velocity & deals', color: '#2A9CB8', bg: '#E8F6FA' },
@@ -215,6 +222,66 @@ export default function CompanyDashboardPage() {
           }
         }
       `}</style>
+
+      {/* Expiry Warning Banner (<= 7 days) */}
+      {(() => {
+        if (!company?.subscription_end) return null;
+        const subEnd = new Date(company.subscription_end);
+        const now = new Date();
+        const diffMs = subEnd - now;
+        const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+        if (diffDays <= 7 && diffDays >= 0) {
+          return (
+            <div
+              style={{
+                padding: '14px 20px',
+                borderRadius: '12px',
+                backgroundColor: '#FFFBEB',
+                border: '1px solid #FDE68A',
+                color: '#92400E',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+                boxShadow: '0 1px 3px rgba(217, 119, 6, 0.1)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Clock size={22} color="#D97706" />
+                <div>
+                  <strong style={{ fontSize: '13.5px' }}>
+                    Subscription Expiry Alert: Your plan will expire in {diffDays === 0 ? 'today' : `${diffDays} day${diffDays === 1 ? '' : 's'}`} ({formatDate(company.subscription_end)}).
+                  </strong>
+                  <div style={{ fontSize: '12px', color: '#B45309', marginTop: '2px' }}>
+                    Please review your pending invoices or contact Superadmin to renew and avoid service interruption.
+                  </div>
+                </div>
+              </div>
+              <Link
+                to={`/${company.slug || 'company'}/invoices`}
+                style={{
+                  height: '32px',
+                  padding: '0 14px',
+                  borderRadius: '8px',
+                  backgroundColor: '#D97706',
+                  color: '#FFFFFF',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <FileText size={13} />
+                View Invoices & Renew
+              </Link>
+            </div>
+          );
+        }
+        return null;
+      })()}
 
       {/* Page Header */}
       <div className="company-dashboard-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
@@ -657,28 +724,28 @@ export default function CompanyDashboardPage() {
           </span>
         </div>
 
-        <div className="company-profile-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '1.25rem' }}>
-          <div>
+        <div className="company-profile-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1.25rem' }}>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.74rem', color: '#6B7280', display: 'block', textTransform: 'uppercase', fontWeight: '700' }}>Admin Email</span>
-            <strong style={{ fontSize: '0.88rem', color: '#111827', marginTop: '2px', display: 'block' }}>{company.email}</strong>
+            <strong style={{ fontSize: '0.88rem', color: '#111827', marginTop: '2px', display: 'block', wordBreak: 'break-all', overflowWrap: 'anywhere' }}>{company.email}</strong>
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.74rem', color: '#6B7280', display: 'block', textTransform: 'uppercase', fontWeight: '700' }}>Contact Phone</span>
             <strong className="num" style={{ fontSize: '0.88rem', color: '#111827', marginTop: '2px', display: 'block' }}>{company.phone || '—'}</strong>
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.74rem', color: '#6B7280', display: 'block', textTransform: 'uppercase', fontWeight: '700' }}>Industry Domain</span>
             <strong style={{ fontSize: '0.88rem', color: '#111827', marginTop: '2px', display: 'block' }}>{company.industry || 'IT & Software'}</strong>
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.74rem', color: '#6B7280', display: 'block', textTransform: 'uppercase', fontWeight: '700' }}>Location</span>
             <strong style={{ fontSize: '0.88rem', color: '#111827', marginTop: '2px', display: 'block' }}>{[company.city, company.state].filter(Boolean).join(', ') || 'India'}</strong>
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.74rem', color: '#6B7280', display: 'block', textTransform: 'uppercase', fontWeight: '700' }}>Plan Tier</span>
             <strong style={{ fontSize: '0.88rem', color: '#F68713', marginTop: '2px', display: 'block', fontWeight: '800' }}>{company.plan_name || 'Enterprise'}</strong>
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={{ fontSize: '0.74rem', color: '#6B7280', display: 'block', textTransform: 'uppercase', fontWeight: '700' }}>Billing Interval</span>
             <strong style={{ fontSize: '0.88rem', color: '#111827', marginTop: '2px', display: 'block', textTransform: 'uppercase' }}>{company.billing_cycle}</strong>
           </div>

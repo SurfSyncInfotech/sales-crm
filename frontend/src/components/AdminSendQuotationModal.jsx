@@ -104,6 +104,13 @@ export default function AdminSendQuotationModal({ lead, isOpen, onClose, onSucce
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
+  const backendBase = (import.meta.env.VITE_API_URL || 'https://backend.patronping.com/api')
+    .replace(/\/+$/, '')
+    .replace(/\/api$/, '');
+  const fullPdfUrl = pdfUrl
+    ? (pdfUrl.startsWith('http') ? pdfUrl : `${backendBase}${pdfUrl}`)
+    : '';
+
   async function handleSendWhatsApp() {
     setError('');
     setBusy(true);
@@ -112,22 +119,29 @@ export default function AdminSendQuotationModal({ lead, isOpen, onClose, onSucce
         throw new Error('Phone number is required to send via WhatsApp');
       }
 
-      // 1. Prepare message (including PDF link if attached)
-      const pdfText = pdfUrl ? `\n\nQuotation PDF: ${window.location.origin}${pdfUrl}` : '';
-      const textToSend = `${waMessage.trim() || 'Hello, please find your quotation from SurfSync Infotech Pvt. Ltd.'}${pdfText}`;
-
-      // 2. Send WhatsApp message directly via Pinbot API
+      // 1. Send WhatsApp message directly via Pinbot API
+      // If a quotation PDF is attached, send as a native WhatsApp Document with the filename and caption
       try {
-        await companyPortalApi.whatsappSendToLead(lead.id, {
-          type: 'text',
-          text: textToSend,
-          phone: phone.trim(),
-        });
+        if (pdfUrl) {
+          await companyPortalApi.whatsappSendToLead(lead.id, {
+            type: 'document',
+            link: fullPdfUrl,
+            filename: pdfName || 'Quotation.pdf',
+            caption: waMessage.trim() || undefined,
+            phone: phone.trim(),
+          });
+        } else {
+          await companyPortalApi.whatsappSendToLead(lead.id, {
+            type: 'text',
+            text: waMessage.trim() || 'Hello, please find your quotation from SurfSync Infotech Pvt. Ltd.',
+            phone: phone.trim(),
+          });
+        }
       } catch (waErr) {
         console.warn('Direct Pinbot WhatsApp dispatch note:', waErr.message);
       }
 
-      // 3. Update lead status to quotation_sent + phone + deal_value + email + quotation_pdf_url
+      // 2. Update lead status to quotation_sent + phone + deal_value + email + quotation_pdf_url
       await companyPortalApi.updateLead(lead.id, {
         status: 'quotation_sent',
         phone: phone.trim(),
@@ -136,7 +150,7 @@ export default function AdminSendQuotationModal({ lead, isOpen, onClose, onSucce
         quotation_pdf_url: pdfUrl || null,
       });
 
-      setSuccessMsg('Quotation sent successfully via WhatsApp! Status updated to Quotation Sent.');
+      setSuccessMsg('Quotation PDF sent successfully via WhatsApp! Status updated to Quotation Sent.');
       setTimeout(() => {
         onSuccess?.();
         onClose();
@@ -349,7 +363,7 @@ export default function AdminSendQuotationModal({ lead, isOpen, onClose, onSucce
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#166534', fontWeight: '600' }}>
                   <FileCheck size={16} color="#16a34a" />
                   <a
-                    href={pdfUrl}
+                    href={fullPdfUrl || pdfUrl}
                     target="_blank"
                     rel="noreferrer"
                     style={{ color: '#15803d', textDecoration: 'underline' }}

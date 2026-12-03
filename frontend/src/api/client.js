@@ -3,6 +3,36 @@ export const API_BASE = rawApiUrl.replace(/\/+$/, '').endsWith('/api')
   ? rawApiUrl.replace(/\/+$/, '')
   : `${rawApiUrl.replace(/\/+$/, '')}/api`;
 
+export function getBackendMediaUrl(path) {
+  if (!path) return '';
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+    return path;
+  }
+  const backendBase = API_BASE.replace(/\/+$/, '').replace(/\/api$/, '');
+  return `${backendBase}${path.startsWith('/') ? '' : '/'}${path}`;
+}
+
+export function applyBrandTheme(colorHex) {
+  if (!colorHex || typeof colorHex !== 'string') return;
+  const hex = colorHex.replace('#', '').trim();
+  let r = 246, g = 135, b = 19;
+  if (hex.length === 6) {
+    r = parseInt(hex.substring(0, 2), 16) || 246;
+    g = parseInt(hex.substring(2, 4), 16) || 135;
+    b = parseInt(hex.substring(4, 6), 16) || 19;
+  }
+  const root = document.documentElement;
+  root.style.setProperty('--company-brand-color', colorHex);
+  root.style.setProperty('--company-brand-rgb', `${r}, ${g}, ${b}`);
+  root.style.setProperty('--company-brand-soft', `rgba(${r}, ${g}, ${b}, 0.12)`);
+  root.style.setProperty('--company-brand-border', `rgba(${r}, ${g}, ${b}, 0.28)`);
+  root.style.setProperty('--primary-color', colorHex);
+  root.style.setProperty('--primary-rgb', `${r}, ${g}, ${b}`);
+  root.style.setProperty('--primary-soft-color', `rgba(${r}, ${g}, ${b}, 0.12)`);
+  root.style.setProperty('--primary-strong-color', colorHex);
+  root.style.setProperty('--primary-ink-color', colorHex);
+}
+
 export const TOKEN_KEYS = {
   superadmin: 'ss_token_superadmin',
   company: 'ss_token_company',
@@ -73,7 +103,11 @@ export async function api(path, options = {}) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.message || 'Request failed');
+    const err = new Error(data.message || 'Request failed');
+    err.status = res.status;
+    err.data = data;
+    err.code = data.code;
+    throw err;
   }
   return data;
 }
@@ -152,11 +186,21 @@ export const plansApi = {
   list: () => api('/plans', { portal: 'superadmin' }),
   create: (body) => api('/plans', { method: 'POST', body, portal: 'superadmin' }),
   update: (id, body) => api(`/plans/${id}`, { method: 'PUT', body, portal: 'superadmin' }),
+  delete: (id) => api(`/plans/${id}`, { method: 'DELETE', portal: 'superadmin' }),
 };
 
 export const paymentsApi = {
-  list: (companyId) =>
-    api(companyId ? `/payments?company_id=${companyId}` : '/payments', { portal: 'superadmin' }),
+  list: (params = {}) => {
+    if (typeof params === 'string' || typeof params === 'number') {
+      return api(`/payments?company_id=${params}`, { portal: 'superadmin' });
+    }
+    const q = new URLSearchParams();
+    if (params?.company_id) q.set('company_id', params.company_id);
+    if (params?.plan_id && params.plan_id !== 'all') q.set('plan_id', params.plan_id);
+    if (params?.status && params.status !== 'all') q.set('status', params.status);
+    const qs = q.toString();
+    return api(qs ? `/payments?${qs}` : '/payments', { portal: 'superadmin' });
+  },
   create: (body) => api('/payments', { method: 'POST', body, portal: 'superadmin' }),
   delete: (id) => api(`/payments/${id}`, { method: 'DELETE', portal: 'superadmin' }),
   markPaid: (id) => api(`/payments/${id}/status`, { method: 'PATCH', body: { status: 'paid' }, portal: 'superadmin' }),
@@ -181,8 +225,10 @@ export const adminWabaApi = {
 
 export const companyPortalApi = {
   dashboard: () => api('/company/dashboard', { portal: 'company' }),
+  invoices: () => api('/company/invoices', { portal: 'company' }),
   getProfile: () => api('/company/profile', { portal: 'company' }),
   updateProfile: (body) => api('/company/profile', { method: 'PUT', body, portal: 'company' }),
+  updateBranding: (body) => api('/company/branding', { method: 'PUT', body, portal: 'company' }),
   team: () => api('/company/team', { portal: 'company' }),
   domains: () => api('/company/domains', { portal: 'company' }),
   addMember: (body) => api('/company/team', { method: 'POST', body, portal: 'company' }),
@@ -312,6 +358,8 @@ export const companyPortalApi = {
   wabaRecharge: (body) => api('/company/waba/recharge', { method: 'POST', body, portal: 'company' }),
   wabaRecharges: () => api('/company/waba/recharges', { portal: 'company' }),
   wabaQualityReport: () => api('/company/waba/quality-report', { portal: 'company' }),
+  wabaMmlite: () => api('/company/waba/mmlite', { portal: 'company' }),
+  wabaAutomaticCreative: () => api('/company/waba/automatic-creative', { portal: 'company' }),
   wabaTemplates: () => api('/company/waba/templates', { portal: 'company' }),
   wabaCreateTemplate: (body) => api('/company/waba/templates/create', { method: 'POST', body, portal: 'company' }),
   wabaDeleteTemplate: (id) => api(`/company/waba/templates/${id}`, { method: 'DELETE', portal: 'company' }),
@@ -334,6 +382,9 @@ export const companyPortalApi = {
     const query = qs.toString();
     return api(`/company/feedbacks${query ? `?${query}` : ''}`, { portal: 'company' });
   },
+  markFeedbacksRead: (body) =>
+    api('/company/feedbacks/mark-read', { method: 'POST', body, portal: 'company' }),
+  sidebarBadges: () => api('/company/sidebar-badges', { portal: 'company' }),
 };
 
 export const salesApi = {

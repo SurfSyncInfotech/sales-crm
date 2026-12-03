@@ -99,13 +99,22 @@ router.post('/leads/:id/send', wrap(async (req, res) => {
     if (!text) return res.status(400).json({ message: 'Message text is required' });
     result = await wa.sendToLead({ ...sendArgs, msgType: 'text', body: text, build: (to) => pinbot.buildText(to, text) });
   } else if (['image', 'document', 'video'].includes(type)) {
-    const link = String(req.body.link || '').trim();
+    let link = String(req.body.link || '').trim();
+    if (link.startsWith('/uploads/') || link.includes('localhost') || link.includes('127.0.0.1')) {
+      const backendBase = process.env.BACKEND_PUBLIC_URL || process.env.APP_URL || 'https://backend.patronping.com';
+      const uploadsPart = link.includes('/uploads/') ? link.substring(link.indexOf('/uploads/')) : link;
+      link = `${backendBase.replace(/\/+$/, '')}${uploadsPart}`;
+    }
+    if (link.startsWith('http://')) {
+      link = link.replace('http://', 'https://');
+    }
     if (!/^https:\/\//i.test(link)) return res.status(400).json({ message: 'A public https media link is required' });
+    const filename = req.body.filename || (type === 'document' ? 'Quotation.pdf' : undefined);
     result = await wa.sendToLead({
       ...sendArgs,
       msgType: type,
-      body: req.body.caption || link,
-      build: (to) => pinbot.buildMedia(to, type, link, req.body.caption),
+      body: req.body.caption || filename || link,
+      build: (to) => pinbot.buildMedia(to, type, link, req.body.caption, filename),
     });
   } else if (type === 'template') {
     const name = String(req.body.template_name || '').trim();

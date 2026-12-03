@@ -38,6 +38,9 @@ router.get('/', async (_req, res) => {
               p.name AS plan_name,
               p.price_monthly,
               p.price_yearly,
+              p.max_salespersons,
+              p.max_leads,
+              p.duration_months AS plan_duration_months,
               (SELECT COUNT(*) FROM users u WHERE u.company_id = c.id AND u.role = 'salesperson') AS salesperson_count,
               (SELECT u.email FROM users u WHERE u.company_id = c.id AND u.role = 'company_admin' ORDER BY u.id ASC LIMIT 1) AS admin_email,
               (SELECT u.name FROM users u WHERE u.company_id = c.id AND u.role = 'company_admin' ORDER BY u.id ASC LIMIT 1) AS admin_name
@@ -55,7 +58,7 @@ router.get('/', async (_req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const [rows] = await pool.query(
-      `SELECT c.*, p.name AS plan_name, p.price_monthly, p.price_yearly
+      `SELECT c.*, p.name AS plan_name, p.price_monthly, p.price_yearly, p.max_salespersons, p.max_leads, p.duration_months AS plan_duration_months
        FROM companies c
        LEFT JOIN subscription_plans p ON p.id = c.plan_id
        WHERE c.id = ?`,
@@ -164,6 +167,7 @@ router.post('/', async (req, res) => {
       admin_password,
       notes,
       subscription_months = 1,
+      allowed_modules,
     } = req.body;
 
     if (!name || !email) {
@@ -187,17 +191,29 @@ router.post('/', async (req, res) => {
       slug = `${slugBase}-${n++}`;
     }
 
+    let planMonths = Number(subscription_months || 1);
+    if (plan_id) {
+      const [pRows] = await conn.query('SELECT duration_months FROM subscription_plans WHERE id = ?', [plan_id]);
+      if (pRows[0]?.duration_months) {
+        planMonths = Number(pRows[0].duration_months);
+      }
+    }
+
     const start = new Date();
     const end = new Date(start);
-    end.setMonth(end.getMonth() + Number(subscription_months || 1));
+    end.setMonth(end.getMonth() + planMonths);
+
+    const modulesJson = Array.isArray(allowed_modules) && allowed_modules.length > 0
+      ? JSON.stringify(allowed_modules)
+      : null;
 
     await conn.beginTransaction();
 
     const [result] = await conn.query(
       `INSERT INTO companies
         (name, slug, email, phone, industry, city, state, country, status, plan_id, billing_cycle,
-         subscription_start, subscription_end, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         subscription_start, subscription_end, subscription_duration_months, notes, allowed_modules, admin_password_plain)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         name,
         slug,
@@ -212,7 +228,10 @@ router.post('/', async (req, res) => {
         billing_cycle,
         start.toISOString().slice(0, 10),
         end.toISOString().slice(0, 10),
+        planMonths,
         notes || null,
+        modulesJson,
+        admin_password,
       ]
     );
 
@@ -228,6 +247,60 @@ router.post('/', async (req, res) => {
     const adminUserId = adminResult.insertId;
     await conn.query('UPDATE companies SET admin_user_id = ? WHERE id = ?', [adminUserId, companyId]);
 
+    // Automatic Tax Invoice Generation
+    let generatedInvoice = null;
+    let selectedPlan = null;
+    if (plan_id) {
+      const [planRows] = await conn.query('SELECT * FROM subscription_plans WHERE id = ?', [plan_id]);
+      selectedPlan = planRows[0];
+      if (selectedPlan) {
+        const planGstRate = Number(selectedPlan.gst_rate ?? 18);
+        const subtotal = billing_cycle === 'yearly' && selectedPlan.price_yearly > 0
+          ? Number(selectedPlan.price_yearly)
+          : Number(selectedPlan.price_monthly || 0);
+        const gstAmount = Math.round(subtotal * (planGstRate / 100) * 100) / 100;
+        const totalAmount = Math.round((subtotal + gstAmount) * 100) / 100;
+        const invNum = `PP/2026-27/${String(companyId).padStart(4, '0')}`;
+        const dueDate = end.toISOString().slice(0, 10);
+        const invStatus = status === 'active' ? 'paid' : 'pending';
+
+        const [invRes] = await conn.query(
+          `INSERT INTO payments
+            (company_id, plan_id, invoice_number, amount, subtotal, gst_amount, gst_rate,
+             billing_cycle, plan_duration_months, billing_period_start, billing_period_end,
+             due_date, status, payment_method, paid_at, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            companyId,
+            plan_id,
+            invNum,
+            totalAmount,
+            subtotal,
+            gstAmount,
+            planGstRate,
+            billing_cycle,
+            planMonths,
+            start.toISOString().slice(0, 10),
+            end.toISOString().slice(0, 10),
+            dueDate,
+            invStatus,
+            'manual',
+            invStatus === 'paid' ? new Date() : null,
+            `Automated Tax Invoice generated for ${selectedPlan.name} (${billing_cycle})`,
+          ]
+        );
+        generatedInvoice = {
+          id: invRes.insertId,
+          invoice_number: invNum,
+          subtotal,
+          gst_amount: gstAmount,
+          amount: totalAmount,
+          due_date: dueDate,
+          status: invStatus,
+        };
+      }
+    }
+
     await conn.query(
       `INSERT INTO company_activity_logs (company_id, action, details, performed_by)
        VALUES (?, 'company_created', ?, ?)`,
@@ -235,6 +308,28 @@ router.post('/', async (req, res) => {
     );
 
     await conn.commit();
+
+    // Trigger Onboarding & Invoice Email asynchronously to client's registered email
+    try {
+      const { sendCompanyOnboardingEmail } = require('../services/mailer');
+      sendCompanyOnboardingEmail({
+        to: admin_email.trim().toLowerCase(),
+        companyName: name,
+        adminName: admin_name || `${name} Admin`,
+        adminEmail: admin_email.trim().toLowerCase(),
+        adminPassword: admin_password,
+        planName: selectedPlan?.name || 'Starter Plan',
+        durationMonths: planMonths,
+        invoiceNumber: generatedInvoice?.invoice_number || `PP/2026-27/${String(companyId).padStart(4, '0')}`,
+        subtotal: generatedInvoice?.subtotal || 0,
+        gstAmount: generatedInvoice?.gst_amount || 0,
+        totalAmount: generatedInvoice?.amount || 0,
+        dueDate: generatedInvoice?.due_date || end.toISOString().slice(0, 10),
+        loginUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/${slug}/login`,
+      }).catch((e) => console.error('[Mailer] Onboarding email dispatch error:', e.message));
+    } catch (mailErr) {
+      console.error('[Mailer] Could not initiate onboarding email:', mailErr.message);
+    }
 
     const [rows] = await pool.query('SELECT * FROM companies WHERE id = ?', [companyId]);
     res.status(201).json({ company: rows[0] });
@@ -269,7 +364,9 @@ router.put('/:id', async (req, res) => {
       billing_cycle,
       subscription_start,
       subscription_end,
+      subscription_duration_months,
       notes,
+      allowed_modules,
     } = req.body;
 
     let cleanSlug = null;
@@ -283,6 +380,11 @@ router.put('/:id', async (req, res) => {
         return res.status(400).json({ message: `Company slug "${cleanSlug}" is already taken by another company` });
       }
     }
+
+    const hasModulesUpdate = allowed_modules !== undefined ? 1 : 0;
+    const modulesJson = allowed_modules !== undefined
+      ? (Array.isArray(allowed_modules) && allowed_modules.length > 0 ? JSON.stringify(allowed_modules) : null)
+      : null;
 
     await pool.query(
       `UPDATE companies SET
@@ -299,7 +401,9 @@ router.put('/:id', async (req, res) => {
         billing_cycle = COALESCE(?, billing_cycle),
         subscription_start = COALESCE(?, subscription_start),
         subscription_end = COALESCE(?, subscription_end),
-        notes = COALESCE(?, notes)
+        subscription_duration_months = COALESCE(?, subscription_duration_months),
+        notes = COALESCE(?, notes),
+        allowed_modules = CASE WHEN ? = 1 THEN ? ELSE allowed_modules END
        WHERE id = ?`,
       [
         name ?? null,
@@ -315,7 +419,10 @@ router.put('/:id', async (req, res) => {
         billing_cycle ?? null,
         subscription_start ?? null,
         subscription_end ?? null,
+        subscription_duration_months !== undefined ? Number(subscription_duration_months) : null,
         notes ?? null,
+        hasModulesUpdate,
+        modulesJson,
         req.params.id,
       ]
     );
@@ -329,7 +436,12 @@ router.put('/:id', async (req, res) => {
         let pwdHash = null;
         if (admin_password && String(admin_password).trim().length >= 6) {
           const bcrypt = require('bcryptjs');
-          pwdHash = await bcrypt.hash(String(admin_password).trim(), 10);
+          const cleanPwd = String(admin_password).trim();
+          pwdHash = await bcrypt.hash(cleanPwd, 10);
+          await pool.query(
+            'UPDATE companies SET admin_password_plain = ? WHERE id = ?',
+            [cleanPwd, req.params.id]
+          );
         }
         await pool.query(
           `UPDATE users SET

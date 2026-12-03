@@ -184,6 +184,27 @@ async function createLeadFromPayload({
     }
   }
 
+  // Backend Plan Enforcement: Check maximum Lead Storage Capacity allowed by plan
+  const [coPlanRows] = await pool.query(
+    `SELECT c.id, c.status, p.name AS plan_name, p.max_leads
+     FROM companies c
+     LEFT JOIN subscription_plans p ON p.id = c.plan_id
+     WHERE c.id = ?`,
+    [companyId]
+  );
+  const companyRecord = coPlanRows[0];
+  const maxLeads = companyRecord?.max_leads ?? (companyRecord?.status === 'trial' ? 1000 : 5000);
+  const [leadCountRows] = await pool.query(
+    'SELECT COUNT(*) AS total FROM leads WHERE company_id = ?',
+    [companyId]
+  );
+  const currentLeads = leadCountRows[0]?.total || 0;
+  if (currentLeads >= maxLeads) {
+    const err = new Error(`Lead storage capacity reached: Your plan allows a maximum of ${maxLeads.toLocaleString()} leads (currently storing ${currentLeads.toLocaleString()} leads). Please upgrade your plan.`);
+    err.status = 400;
+    throw err;
+  }
+
   const leadCode = makeLeadCode();
   const [result] = await pool.query(
     `INSERT INTO leads

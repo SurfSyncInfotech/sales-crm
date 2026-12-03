@@ -826,7 +826,7 @@ export default function AutomationPage() {
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
                   boxShadow: isSelected
-                    ? '0 10px 25px -4px rgba(246, 135, 19, 0.15), 0 4px 6px -2px rgba(246, 135, 19, 0.05)'
+                    ? '0 10px 25px -4px var(--company-brand-soft, rgba(246,135,19,0.15)), 0 4px 6px -2px rgba(246, 135, 19, 0.05)'
                     : '0 2px 4px rgba(0,0,0,0.02)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -838,7 +838,7 @@ export default function AutomationPage() {
                   <div
                     style={{
                       height: '4px',
-                      backgroundColor: '#F68713',
+                      backgroundColor: 'var(--company-brand-color, #F68713)',
                       width: '100%',
                     }}
                   />

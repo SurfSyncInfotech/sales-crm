@@ -1,10 +1,30 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const fs = require('fs');
+const path = require('path');
 const pool = require('../config/db');
 const { authRequired, requireCompanyUser } = require('../middleware/auth');
 
 const router = express.Router();
+
+let brandingColumnsChecked = false;
+async function ensureBrandingColumns() {
+  if (brandingColumnsChecked) return;
+  try {
+    const [cols] = await pool.query(`SHOW COLUMNS FROM companies LIKE 'logo_url'`);
+    if (cols.length === 0) {
+      await pool.query(`ALTER TABLE companies ADD COLUMN logo_url VARCHAR(500) NULL AFTER name`);
+    }
+    const [colorCols] = await pool.query(`SHOW COLUMNS FROM companies LIKE 'primary_color'`);
+    if (colorCols.length === 0) {
+      await pool.query(`ALTER TABLE companies ADD COLUMN primary_color VARCHAR(30) NULL DEFAULT '#0F766E' AFTER logo_url`);
+    }
+    brandingColumnsChecked = true;
+  } catch (err) {
+    console.error('Error ensuring branding columns in companies:', err.message);
+  }
+}
 
 router.use(authRequired, requireCompanyUser);
 
@@ -86,6 +106,79 @@ router.get('/dashboard', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/company/invoices
+ * Invoices list for Company Admin Panel
+ */
+router.get('/invoices', async (req, res) => {
+  try {
+    const companyId = req.user.company_id;
+    const [invoices] = await pool.query(
+      `SELECT pay.*, 
+              c.name AS company_name, c.email AS company_email, c.phone AS company_phone, 
+              c.city AS company_city, c.state AS company_state,
+              p.name AS plan_name, p.duration_months AS plan_duration_months
+       FROM payments pay
+       JOIN companies c ON c.id = pay.company_id
+       LEFT JOIN subscription_plans p ON p.id = pay.plan_id
+       WHERE pay.company_id = ?
+       ORDER BY pay.created_at DESC`,
+      [companyId]
+    );
+    res.json({ invoices });
+  } catch (err) {
+    console.error('Failed to fetch company invoices:', err);
+    res.status(500).json({ message: 'Failed to fetch company invoices' });
+  }
+});
+
+/**
+ * GET /api/company/sidebar-badges
+ * Dynamic count badges for sidebar navigation (Leads, Pipeline, Quotations, Feedback)
+ */
+router.get('/sidebar-badges', async (req, res) => {
+  try {
+    const companyId = req.user.company_id;
+
+    // 1. Leads: Unassigned / New Pool leads waiting for assignment
+    const [[poolRow]] = await pool.query(
+      'SELECT COUNT(*) AS count FROM leads WHERE company_id = ? AND (claimed_by IS NULL OR claimed_by = 0)',
+      [companyId]
+    );
+
+    // 2. Pipeline: Active in-progress leads claimed in the pipeline
+    const [[pipelineRow]] = await pool.query(
+      "SELECT COUNT(*) AS count FROM leads WHERE company_id = ? AND (claimed_by IS NOT NULL AND claimed_by > 0) AND status NOT IN ('won', 'lost', 'not_interested')",
+      [companyId]
+    );
+
+    // 3. Quotations: Pending Quotation Requests + Pending Demo Requests needing Admin action
+    const [[quotationsRow]] = await pool.query(
+      "SELECT COUNT(*) AS count FROM leads WHERE company_id = ? AND status IN ('quotation_requested', 'demo_requested')",
+      [companyId]
+    );
+
+    // 4. Feedback Logs: Unread feedback logs not yet viewed by Admin
+    const [[feedbacksRow]] = await pool.query(
+      `SELECT COUNT(*) AS count 
+       FROM lead_feedbacks lf
+       JOIN leads l ON l.id = lf.lead_id
+       WHERE lf.company_id = ? AND (lf.is_admin_read = 0 OR lf.is_admin_read IS NULL)`,
+      [companyId]
+    );
+
+    res.json({
+      leads: Number(poolRow?.count || 0),
+      pipeline: Number(pipelineRow?.count || 0),
+      quotations: Number(quotationsRow?.count || 0),
+      feedbacks: Number(feedbacksRow?.count || 0),
+    });
+  } catch (err) {
+    console.error('Failed to fetch company sidebar badges:', err);
+    res.status(500).json({ leads: 0, pipeline: 0, quotations: 0, feedbacks: 0 });
+  }
+});
+
 function canManageTeam(user) {
   if (user?.role === 'company_admin') return true;
   let perms = [];
@@ -159,6 +252,29 @@ router.post('/team', async (req, res) => {
       finalRole = 'company_admin';
       finalCustomRole = custom_role || (role === 'manager' ? 'Manager' : (role === 'hr' ? 'HR' : 'Team Member'));
       finalPermissions = Array.isArray(permissions) ? JSON.stringify(permissions) : JSON.stringify([]);
+    }
+
+    // Backend Plan Enforcement: Check maximum Sales Representative seats allowed by plan
+    if (finalRole === 'salesperson') {
+      const [coRows] = await pool.query(
+        `SELECT c.id, c.status, p.name AS plan_name, p.max_salespersons
+         FROM companies c
+         LEFT JOIN subscription_plans p ON p.id = c.plan_id
+         WHERE c.id = ?`,
+        [req.user.company_id]
+      );
+      const company = coRows[0];
+      const maxSeats = company?.max_salespersons ?? (company?.status === 'trial' ? 2 : 2);
+      const [countRows] = await pool.query(
+        "SELECT COUNT(*) AS total FROM users WHERE company_id = ? AND role = 'salesperson' AND is_active = 1",
+        [req.user.company_id]
+      );
+      const currentSeats = countRows[0]?.total || 0;
+      if (currentSeats >= maxSeats) {
+        return res.status(400).json({
+          message: `Plan seat limit reached: Your current plan (${company?.plan_name || 'Trial'}) allows a maximum of ${maxSeats} Sales Representative seats. You currently have ${currentSeats} active representatives. Please upgrade your plan to add more seats.`,
+        });
+      }
     }
 
     const hash = await bcrypt.hash(password, 10);
@@ -308,6 +424,27 @@ const handleUpdateTeamMember = async (req, res) => {
 
     if (role !== undefined) {
       if (role === 'sales') {
+        if (member.role !== 'salesperson') {
+          const [coRows] = await pool.query(
+            `SELECT c.id, c.status, p.name AS plan_name, p.max_salespersons
+             FROM companies c
+             LEFT JOIN subscription_plans p ON p.id = c.plan_id
+             WHERE c.id = ?`,
+            [companyId]
+          );
+          const company = coRows[0];
+          const maxSeats = company?.max_salespersons ?? (company?.status === 'trial' ? 2 : 2);
+          const [countRows] = await pool.query(
+            "SELECT COUNT(*) AS total FROM users WHERE company_id = ? AND role = 'salesperson' AND is_active = 1",
+            [companyId]
+          );
+          const currentSeats = countRows[0]?.total || 0;
+          if (currentSeats >= maxSeats) {
+            return res.status(400).json({
+              message: `Plan seat limit reached: Your current plan (${company?.plan_name || 'Trial'}) allows a maximum of ${maxSeats} Sales Representative seats. You currently have ${currentSeats} active representatives. Please upgrade your plan to assign this role.`,
+            });
+          }
+        }
         updates.push('role = ?', 'custom_role = ?', 'permissions = ?');
         values.push('salesperson', 'Sales Representative', JSON.stringify(['leads', 'pipeline', 'tasks', 'whatsapp']));
       } else if (role === 'manager') {
@@ -729,6 +866,7 @@ router.delete('/team/:id', async (req, res) => {
  */
 router.get('/profile', async (req, res) => {
   try {
+    await ensureBrandingColumns();
     const userId = req.user.id;
     const companyId = req.user.company_id;
     const [[userRow]] = await pool.query(
@@ -736,13 +874,93 @@ router.get('/profile', async (req, res) => {
       [userId]
     );
     const [[compRow]] = await pool.query(
-      'SELECT id, name, email, phone FROM companies WHERE id = ? LIMIT 1',
+      'SELECT id, name, slug, email, phone, logo_url, primary_color FROM companies WHERE id = ? LIMIT 1',
       [companyId]
     );
     res.json({ user: userRow, company: compRow });
   } catch (err) {
     console.error('Fetch profile error:', err);
     res.status(500).json({ message: 'Failed to fetch profile' });
+  }
+});
+
+/**
+ * PUT /api/company/branding
+ * Allows company admin to update their branding (Logo & Theme Color)
+ */
+router.put('/branding', async (req, res) => {
+  try {
+    await ensureBrandingColumns();
+    const companyId = req.user.company_id;
+    if (!companyId) {
+      return res.status(400).json({ message: 'No company associated with this account' });
+    }
+
+    const { primary_color, logo_url, logo_base64, logo_filename } = req.body || {};
+    let finalLogoUrl = logo_url !== undefined ? logo_url : undefined;
+
+    // Handle uploaded base64 logo image
+    if (logo_base64 && typeof logo_base64 === 'string') {
+      const match = logo_base64.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,([\s\S]+)$/);
+      let ext = 'png';
+      let rawBase64 = logo_base64;
+
+      if (match) {
+        ext = match[1] === 'jpeg' ? 'jpg' : (match[1] === 'svg+xml' ? 'svg' : match[1]);
+        rawBase64 = match[2];
+      } else if (logo_filename && logo_filename.includes('.')) {
+        ext = logo_filename.split('.').pop().toLowerCase();
+      }
+
+      // Strip whitespace / newlines from base64 string
+      rawBase64 = String(rawBase64 || '').replace(/\s+/g, '');
+
+      const logosDir = path.resolve(__dirname, '../../uploads/company_logos');
+      if (!fs.existsSync(logosDir)) {
+        fs.mkdirSync(logosDir, { recursive: true });
+      }
+
+      const safeFilename = `logo_${companyId}_${Date.now()}.${ext}`;
+      const filePath = path.join(logosDir, safeFilename);
+      fs.writeFileSync(filePath, Buffer.from(rawBase64, 'base64'));
+
+      finalLogoUrl = `/uploads/company_logos/${safeFilename}`;
+    }
+
+    const fields = [];
+    const params = [];
+
+    if (finalLogoUrl !== undefined) {
+      fields.push('logo_url = ?');
+      params.push(finalLogoUrl && String(finalLogoUrl).trim().length > 0 ? String(finalLogoUrl).trim() : null);
+    }
+
+    if (primary_color !== undefined) {
+      const cleanColor = String(primary_color || '').trim();
+      fields.push('primary_color = ?');
+      params.push(cleanColor || '#0F766E');
+    }
+
+    if (fields.length === 0) {
+      return res.status(400).json({ message: 'No branding parameters provided' });
+    }
+
+    params.push(companyId);
+    await pool.query(`UPDATE companies SET ${fields.join(', ')} WHERE id = ?`, params);
+
+    const [[updatedCompany]] = await pool.query(
+      'SELECT id, name, slug, email, phone, logo_url, primary_color FROM companies WHERE id = ? LIMIT 1',
+      [companyId]
+    );
+
+    res.json({
+      success: true,
+      message: 'Brand identity & color theme updated successfully!',
+      company: updatedCompany,
+    });
+  } catch (err) {
+    console.error('Update branding error:', err);
+    res.status(500).json({ message: 'Failed to update branding settings' });
   }
 });
 
@@ -861,6 +1079,7 @@ router.get('/feedbacks', async (req, res) => {
          lf.from_status,
          lf.to_status,
          lf.feedback,
+         lf.is_admin_read,
          lf.created_at,
          l.name AS lead_name,
          l.phone AS lead_phone,
@@ -923,6 +1142,44 @@ router.get('/feedbacks', async (req, res) => {
   } catch (err) {
     console.error('Company feedbacks error:', err);
     res.status(500).json({ message: 'Failed to fetch company feedbacks' });
+  }
+});
+
+/**
+ * POST /api/company/feedbacks/mark-read
+ * Mark feedbacks for a lead or specific feedback IDs as read by admin
+ */
+router.post('/feedbacks/mark-read', async (req, res) => {
+  try {
+    const companyId = req.user.company_id;
+    const { lead_id, feedback_ids } = req.body;
+
+    if (!lead_id && (!Array.isArray(feedback_ids) || feedback_ids.length === 0)) {
+      return res.status(400).json({ message: 'lead_id or feedback_ids required' });
+    }
+
+    if (lead_id) {
+      await pool.query(
+        'UPDATE lead_feedbacks SET is_admin_read = 1 WHERE company_id = ? AND lead_id = ? AND (is_admin_read = 0 OR is_admin_read IS NULL)',
+        [companyId, lead_id]
+      );
+    } else if (Array.isArray(feedback_ids) && feedback_ids.length > 0) {
+      await pool.query(
+        'UPDATE lead_feedbacks SET is_admin_read = 1 WHERE company_id = ? AND id IN (?) AND (is_admin_read = 0 OR is_admin_read IS NULL)',
+        [companyId, feedback_ids]
+      );
+    }
+
+    // Query exact remaining unread count
+    const [[unreadRow]] = await pool.query(
+      'SELECT COUNT(*) AS count FROM lead_feedbacks WHERE company_id = ? AND (is_admin_read = 0 OR is_admin_read IS NULL)',
+      [companyId]
+    );
+
+    res.json({ success: true, remaining_unread: Number(unreadRow?.count || 0) });
+  } catch (err) {
+    console.error('Error marking feedbacks as read:', err);
+    res.status(500).json({ message: 'Failed to mark feedbacks read' });
   }
 });
 

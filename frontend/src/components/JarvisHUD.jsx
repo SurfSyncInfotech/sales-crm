@@ -332,7 +332,7 @@ export default function JarvisHUD() {
 
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
 
-      // Auto-submit after natural 1.3s pause after speaking
+      // Auto-submit after natural 600ms pause after speaking
       if (fullSpoken.length >= 2) {
         silenceTimerRef.current = setTimeout(() => {
           if (!isProcessingRef.current && !isSpeakingRef.current && currentTranscriptRef.current.trim().length >= 2) {
@@ -343,7 +343,7 @@ export default function JarvisHUD() {
             try { recognition.stop(); } catch (e) {}
             handleProcessCommand(toSend);
           }
-        }, 1300);
+        }, 600);
       }
     };
 
@@ -487,6 +487,7 @@ export default function JarvisHUD() {
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, jarvisMsg]);
+      setIsProcessing(false); // Instantly display text answer on UI without waiting for TTS synthesis!
 
       // Speaking completion handler: seamlessly resume listening for next question
       const onSpeakingEnd = () => {

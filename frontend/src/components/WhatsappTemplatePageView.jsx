@@ -403,14 +403,14 @@ export default function WhatsappTemplatePageView({
             onClick={() => handleSubmit(false)}
             style={{
               padding: '8px 20px',
-              backgroundColor: '#F68713',
+              backgroundColor: 'var(--company-brand-color, #F68713)',
               border: 'none',
               borderRadius: '8px',
               color: '#FFFFFF',
               fontSize: '0.82rem',
               fontWeight: '700',
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              boxShadow: '0 1px 2px rgba(246, 135, 19, 0.3)',
+              boxShadow: '0 1px 2px var(--company-brand-border, rgba(246,135,19,0.3))',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
@@ -1441,14 +1441,14 @@ export default function WhatsappTemplatePageView({
               onClick={() => handleSubmit(false)}
               style={{
                 padding: '9px 24px',
-                backgroundColor: '#F68713',
+                backgroundColor: 'var(--company-brand-color, #F68713)',
                 border: 'none',
                 borderRadius: '8px',
                 color: '#FFFFFF',
                 fontSize: '0.84rem',
                 fontWeight: '800',
                 cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                boxShadow: '0 2px 4px rgba(246, 135, 19, 0.3)',
+                boxShadow: '0 2px 4px var(--company-brand-border, rgba(246,135,19,0.3))',
               }}
             >
               {isSubmitting ? 'Submitting to Meta…' : 'Save & Submit Template'}

@@ -66,7 +66,8 @@ INSERT INTO lead_sources (name, slug, description, sort_order, is_active) VALUES
 ('Calling', 'calling', 'Capture leads from inbound or missed phone calls', 4, 1),
 ('Excel Uploads', 'excel-upload', 'Bulk import leads from Excel or CSV files', 5, 1),
 ('Website Form', 'website-form', 'Capture leads from website enquiry forms', 6, 1),
-('Landing Pages', 'landing-pages', 'Capture leads from campaign landing page forms', 7, 1)
+('Landing Pages', 'landing-pages', 'Capture leads from campaign landing page forms', 7, 1),
+('IndiaMART & n8n', 'indiamart', 'Capture leads from IndiaMART buyer inquiries via n8n webhook', 8, 1)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name),
   description = VALUES(description),
@@ -83,5 +84,6 @@ WHERE slug NOT IN (
   'calling',
   'excel-upload',
   'website-form',
-  'landing-pages'
+  'landing-pages',
+  'indiamart'
 );

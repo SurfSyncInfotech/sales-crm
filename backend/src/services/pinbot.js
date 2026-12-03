@@ -53,13 +53,16 @@ function buildText(to, body) {
   return { ...baseMessage(to), type: 'text', text: { body, preview_url: false } };
 }
 
-function buildMedia(to, kind, link, caption) {
+function buildMedia(to, kind, link, caption, filename) {
   if (!['image', 'document', 'video'].includes(kind)) {
     const err = new Error(`Unsupported media type: ${kind}`);
     err.status = 400;
     throw err;
   }
-  return { ...baseMessage(to), type: kind, [kind]: { link, ...(caption ? { caption } : {}) } };
+  const mediaObj = { link };
+  if (caption) mediaObj.caption = caption;
+  if (kind === 'document' && filename) mediaObj.filename = filename;
+  return { ...baseMessage(to), type: kind, [kind]: mediaObj };
 }
 
 /** Body-only text template; `params` are positional {{1}}, {{2}}... values. */

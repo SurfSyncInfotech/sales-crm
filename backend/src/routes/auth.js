@@ -64,17 +64,56 @@ async function findUserByEmail(email) {
   return rows[0];
 }
 
+let authColumnsChecked = false;
+async function ensureBrandingColumns() {
+  if (authColumnsChecked) return;
+  try {
+    const [cols] = await pool.query(`SHOW COLUMNS FROM companies LIKE 'logo_url'`);
+    if (cols.length === 0) {
+      await pool.query(`ALTER TABLE companies ADD COLUMN logo_url VARCHAR(500) NULL AFTER name`);
+    }
+    const [colorCols] = await pool.query(`SHOW COLUMNS FROM companies LIKE 'primary_color'`);
+    if (colorCols.length === 0) {
+      await pool.query(`ALTER TABLE companies ADD COLUMN primary_color VARCHAR(30) NULL DEFAULT '#F68713' AFTER logo_url`);
+    }
+    authColumnsChecked = true;
+  } catch (err) {
+    console.error('Error ensuring branding columns:', err.message);
+  }
+}
+
 async function getCompanySummary(companyId) {
   if (!companyId) return null;
-  const [rows] = await pool.query(
-    `SELECT c.id, c.name, c.slug, c.status, p.name AS plan_name
-     FROM companies c
-     LEFT JOIN subscription_plans p ON p.id = c.plan_id
-     WHERE c.id = ? LIMIT 1`,
-    [companyId]
-  );
+  await ensureBrandingColumns();
+  let rows;
+  try {
+    [rows] = await pool.query(
+      `SELECT c.id, c.name, c.slug, c.status, c.subscription_end, c.plan_id, c.allowed_modules, c.logo_url, c.primary_color, p.name AS plan_name
+       FROM companies c
+       LEFT JOIN subscription_plans p ON p.id = c.plan_id
+       WHERE c.id = ? LIMIT 1`,
+      [companyId]
+    );
+  } catch (err) {
+    if (err.code === 'ER_BAD_FIELD_ERROR') {
+      [rows] = await pool.query(
+        `SELECT c.id, c.name, c.slug, c.status, c.allowed_modules, p.name AS plan_name
+         FROM companies c
+         LEFT JOIN subscription_plans p ON p.id = c.plan_id
+         WHERE c.id = ? LIMIT 1`,
+        [companyId]
+      );
+    } else {
+      throw err;
+    }
+  }
   const company = rows[0];
   if (!company) return null;
+  if (company.allowed_modules && typeof company.allowed_modules === 'string') {
+    try {
+      company.allowed_modules = JSON.parse(company.allowed_modules);
+    } catch (_) {}
+  }
 
   const [pending] = await pool.query(
     `SELECT pay.*, pl.name AS plan_name
@@ -115,6 +154,22 @@ router.post('/login', async (req, res) => {
       if (!company) {
         return res.status(403).json({ message: 'No company linked to this account' });
       }
+
+      // Check for trial or subscription expiry
+      const isExpired = company.subscription_end && new Date(company.subscription_end) < new Date();
+      if ((company.status === 'trial' && isExpired) || company.status === 'suspended' || company.status === 'expired') {
+        const [plans] = await pool.query(
+          "SELECT id, name, slug, description, price_monthly, price_yearly, duration_months, max_salespersons, max_leads, features FROM subscription_plans WHERE is_active = 1 ORDER BY price_monthly ASC"
+        );
+        return res.status(403).json({
+          code: 'TRIAL_EXPIRED',
+          message: 'Your company trial period has expired. Access to the Company Admin Panel is blocked until a plan is activated.',
+          expired: true,
+          company_name: company.name,
+          plans,
+        });
+      }
+
       if (['suspended', 'cancelled'].includes(company.status) && !company.pending_invoice) {
         return res.status(403).json({ message: `Company is ${company.status}. Contact SurfSync support.` });
       }
@@ -200,16 +255,35 @@ router.get('/me', async (req, res) => {
 
 router.get('/company-portal/:slug', async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT c.id, c.name, c.slug, c.status,
-              (SELECT u.email FROM users u
-               WHERE u.company_id = c.id AND u.role = 'company_admin'
-               ORDER BY u.id ASC LIMIT 1) AS admin_email
-       FROM companies c
-       WHERE c.slug = ?
-       LIMIT 1`,
-      [req.params.slug]
-    );
+    await ensureBrandingColumns();
+    let rows;
+    try {
+      [rows] = await pool.query(
+        `SELECT c.id, c.name, c.slug, c.status, c.logo_url, c.primary_color,
+                (SELECT u.email FROM users u
+                 WHERE u.company_id = c.id AND u.role = 'company_admin'
+                 ORDER BY u.id ASC LIMIT 1) AS admin_email
+         FROM companies c
+         WHERE c.slug = ?
+         LIMIT 1`,
+        [req.params.slug]
+      );
+    } catch (err) {
+      if (err.code === 'ER_BAD_FIELD_ERROR') {
+        [rows] = await pool.query(
+          `SELECT c.id, c.name, c.slug, c.status,
+                  (SELECT u.email FROM users u
+                   WHERE u.company_id = c.id AND u.role = 'company_admin'
+                   ORDER BY u.id ASC LIMIT 1) AS admin_email
+           FROM companies c
+           WHERE c.slug = ?
+           LIMIT 1`,
+          [req.params.slug]
+        );
+      } else {
+        throw err;
+      }
+    }
 
     const company = rows[0];
     if (!company) {

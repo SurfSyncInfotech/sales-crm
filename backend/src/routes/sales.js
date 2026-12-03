@@ -45,10 +45,20 @@ router.get('/stats', async (req, res) => {
       [companyId]
     );
 
-    // Contacted today by this rep or updated today
+    // Contacted today by this rep (real touchpoints today: feedback logged today or claimed & contacted today)
     const [[contactedTodayRow]] = await pool.query(
-      "SELECT COUNT(*) AS count FROM leads WHERE company_id = ? AND (claimed_by = ? OR assigned_to = ?) AND (DATE(claimed_at) = CURDATE() OR DATE(updated_at) = CURDATE() OR status = 'contacted')",
-      [companyId, userId, userId]
+      `SELECT COUNT(DISTINCT l.id) AS count 
+       FROM leads l
+       WHERE l.company_id = ? 
+         AND (l.claimed_by = ? OR l.assigned_to = ?)
+         AND (
+           (DATE(l.claimed_at) = CURDATE() AND l.status = 'contacted' AND (l.is_transferred = 0 OR l.is_transferred IS NULL OR DATE(l.transferred_at) != CURDATE()))
+           OR EXISTS (
+             SELECT 1 FROM lead_feedbacks lf 
+             WHERE lf.lead_id = l.id AND lf.user_id = ? AND DATE(lf.created_at) = CURDATE()
+           )
+         )`,
+      [companyId, userId, userId, userId]
     );
 
     // My active leads
@@ -93,6 +103,14 @@ router.get('/stats', async (req, res) => {
       [companyId, userId]
     );
 
+    // Recent feedbacks on rep leads (past 24 hours)
+    const [[feedbackRow]] = await pool.query(
+      `SELECT COUNT(*) AS count FROM lead_feedbacks lf
+       JOIN leads l ON l.id = lf.lead_id
+       WHERE lf.company_id = ? AND (l.claimed_by = ? OR l.assigned_to = ?) AND lf.created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)`,
+      [companyId, userId, userId]
+    );
+
     res.json({
       available_leads: Number(poolRow.count || 0),
       pool_leads: Number(poolRow.count || 0),
@@ -107,6 +125,7 @@ router.get('/stats', async (req, res) => {
       not_interested: Number(notInterestedRow.count || 0),
       company_not_interested: Number(companyNotInterestedRow.count || 0),
       due_reminders: Number(remindersRow.count || 0),
+      feedbacks: Number(feedbackRow?.count || 0),
     });
   } catch (err) {
     console.error('Error fetching sales stats:', err);
@@ -341,6 +360,27 @@ router.post('/leads', async (req, res) => {
 
     if (!name || !phone) {
       return res.status(400).json({ message: 'Name and Phone are required' });
+    }
+
+    // Backend Plan Enforcement: Check maximum Lead Storage Capacity allowed by plan
+    const [coPlanRows] = await pool.query(
+      `SELECT c.id, c.status, p.name AS plan_name, p.max_leads
+       FROM companies c
+       LEFT JOIN subscription_plans p ON p.id = c.plan_id
+       WHERE c.id = ?`,
+      [companyId]
+    );
+    const companyRecord = coPlanRows[0];
+    const maxLeads = companyRecord?.max_leads ?? (companyRecord?.status === 'trial' ? 1000 : 5000);
+    const [leadCountRows] = await pool.query(
+      'SELECT COUNT(*) AS total FROM leads WHERE company_id = ?',
+      [companyId]
+    );
+    const currentLeads = leadCountRows[0]?.total || 0;
+    if (currentLeads >= maxLeads) {
+      return res.status(400).json({
+        message: `Lead storage capacity reached: Your plan allows a maximum of ${maxLeads.toLocaleString()} leads (currently storing ${currentLeads.toLocaleString()} leads). Please upgrade your plan.`,
+      });
     }
 
     const leadCode = 'L-' + Date.now().toString().slice(-6);

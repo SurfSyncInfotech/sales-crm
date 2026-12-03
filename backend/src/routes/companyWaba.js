@@ -7,6 +7,24 @@ const waapiPortalService = require('../services/waapiPortalService');
 
 const router = express.Router();
 
+function formatDateForDb(dateStr) {
+  if (!dateStr) return null;
+  const s = String(dateStr).trim();
+  const ddmmyyyy = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+  if (ddmmyyyy) {
+    return `${ddmmyyyy[3]}-${ddmmyyyy[2]}-${ddmmyyyy[1]}`;
+  }
+  const yyyymmdd = s.match(/^(\d{4})[-/](\d{2})[-/](\d{2})$/);
+  if (yyyymmdd) {
+    return `${yyyymmdd[1]}-${yyyymmdd[2]}-${yyyymmdd[3]}`;
+  }
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) {
+    return parsed.toISOString().split('T')[0];
+  }
+  return null;
+}
+
 router.use(authRequired, requireCompanyUser);
 
 const WABA_PLANS = [
@@ -74,25 +92,31 @@ router.get('/status', async (req, res) => {
       [companyId]
     );
 
-    // 100% Real Live WAAPI Portal Synchronization (matching waapi.surfsyncinfotech.in/account)
+    // 100% Real Live WAAPI Portal Synchronization for this specific company's account
     let livePortalData = null;
-    try {
-      livePortalData = await waapiPortalService.getLiveAccountData();
-    } catch (e) {
-      console.warn('[WAAPI] Portal live sync error:', e.message);
+    const isActive = account && account.status === 'active';
+    if (isActive && account?.username && account?.password) {
+      try {
+        livePortalData = await waapiPortalService.getLiveAccountData({
+          username: account.username,
+          password: account.password,
+        });
+      } catch (e) {
+        console.warn(`[WAAPI] Portal live sync error for ${account.username}:`, e.message);
+      }
     }
 
     let liveBalance = livePortalData?.wallet_balance !== undefined ? livePortalData.wallet_balance : (account ? Number(account.wallet_balance || 0) : 0);
-    let liveExpiry = livePortalData?.validity_date || account?.validity_date || account?.expiry_date || '07-07-2027';
+    let liveExpiry = livePortalData?.validity_date || account?.validity_date || account?.expiry_date || null;
+    const liveExpiryDb = formatDateForDb(liveExpiry);
 
     if (account?.id && livePortalData?.success) {
-      pool.query('UPDATE company_waba_accounts SET wallet_balance = ?, validity_date = ? WHERE id = ?', [liveBalance, liveExpiry, account.id]).catch(() => {});
+      pool.query('UPDATE company_waba_accounts SET wallet_balance = ?, validity_date = COALESCE(?, validity_date) WHERE id = ?', [liveBalance, liveExpiryDb, account.id]).catch(() => {});
     }
 
     const realToday = livePortalData?.todayStats || { submitted: 0, sent: 0, delivered: 0, failed: 0 };
     const real30Days = livePortalData?.monthStats || { submitted: 0, sent: 0, delivered: 0, failed: 0 };
 
-    const isActive = account && account.status === 'active';
     const isPending = (account && account.status === 'pending_approval') || (latestRequest && latestRequest.request_status === 'submitted');
 
     res.json({
@@ -258,26 +282,45 @@ router.post('/connect-existing', async (req, res) => {
       template_namespace,
     } = req.body || {};
 
-    if (!username && !waba_number && !apikey) {
+    const cleanUsername = username ? String(username).trim() : '';
+    const cleanPassword = password ? String(password).trim() : '';
+
+    if (!cleanUsername || !cleanPassword) {
       return res.status(400).json({
-        message: 'Please provide either Username & Password or WABA Phone Number & API Key',
+        message: 'Username and Password are required to sign in to WhatsApp API',
       });
     }
 
+    // Authenticate live against WAAPI with user's actual entered credentials
+    try {
+      await waapiPortalService.authenticate(cleanUsername, cleanPassword);
+    } catch (authErr) {
+      return res.status(401).json({
+        message: authErr.message || 'WhatsApp API login failed: Invalid Username or Password. Please check credentials.',
+      });
+    }
+
+    // Fetch initial live stats & balance for this user
+    let liveData = null;
+    try {
+      liveData = await waapiPortalService.getLiveAccountData({ username: cleanUsername, password: cleanPassword });
+    } catch (e) {}
+    const liveBalance = liveData?.wallet_balance !== undefined ? liveData.wallet_balance : 0;
+
     const cleanWaba = waba_number ? String(waba_number).replace(/\D/g, '') : null;
-    const userDisplayName = username || `Wapp_${cleanWaba || companyId}`;
+    const userDisplayName = cleanUsername;
 
     const oneYearLater = new Date();
     oneYearLater.setFullYear(oneYearLater.getFullYear() + 1);
-    const expiryStr = oneYearLater.toISOString().split('T')[0];
+    const expiryStr = formatDateForDb(liveData?.validity_date) || oneYearLater.toISOString().split('T')[0];
 
     const [existing] = await pool.query('SELECT id FROM company_waba_accounts WHERE company_id = ?', [companyId]);
 
     if (existing && existing.length > 0) {
       await pool.query(
         `UPDATE company_waba_accounts
-         SET username = COALESCE(?, username),
-             password = COALESCE(?, password),
+         SET username = ?,
+             password = ?,
              waba_number = COALESCE(?, waba_number),
              apikey = COALESCE(?, apikey),
              user_api_key = COALESCE(?, user_api_key),
@@ -285,17 +328,19 @@ router.post('/connect-existing', async (req, res) => {
              template_namespace = COALESCE(?, template_namespace),
              status = 'active',
              plan_name = 'Existing Connected WABA',
-             expiry_date = COALESCE(expiry_date, ?),
-             validity_date = COALESCE(validity_date, ?)
+             wallet_balance = ?,
+             expiry_date = COALESCE(?, expiry_date),
+             validity_date = COALESCE(?, validity_date)
          WHERE company_id = ?`,
         [
-          username || null,
-          password || null,
+          cleanUsername,
+          cleanPassword,
           cleanWaba,
           apikey || null,
           apikey || null,
           waba_id || null,
           template_namespace || null,
+          liveBalance,
           expiryStr,
           expiryStr,
           companyId,
@@ -305,16 +350,17 @@ router.post('/connect-existing', async (req, res) => {
       await pool.query(
         `INSERT INTO company_waba_accounts
          (company_id, username, password, waba_number, apikey, user_api_key, waba_id, template_namespace, status, plan_name, wallet_balance, expiry_date, validity_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'Existing Connected WABA', 100.0, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'Existing Connected WABA', ?, ?, ?)`,
         [
           companyId,
           userDisplayName,
-          password || 'connected_account',
+          cleanPassword,
           cleanWaba || '919876543210',
           apikey || `apikey_${Date.now()}`,
           apikey || `apikey_${Date.now()}`,
           waba_id || 'existing_waba',
           template_namespace || null,
+          liveBalance,
           expiryStr,
           expiryStr,
         ]
@@ -335,7 +381,7 @@ router.post('/connect-existing', async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Existing WhatsApp Business API account connected! Unlocking your dashboard.',
+      message: 'WhatsApp API account successfully authenticated and linked! Unlocking your dashboard.',
     });
   } catch (err) {
     console.error('Error connecting existing WABA account:', err);
@@ -350,6 +396,13 @@ router.post('/connect-existing', async (req, res) => {
 router.post('/disconnect', async (req, res) => {
   try {
     const companyId = req.user.company_id;
+    const [[account]] = await pool.query(
+      `SELECT username FROM company_waba_accounts WHERE company_id = ? LIMIT 1`,
+      [companyId]
+    );
+    if (account?.username) {
+      waapiPortalService.clearSession(account.username);
+    }
     await pool.query(
       `UPDATE company_waba_accounts 
        SET status = 'inactive'
@@ -502,12 +555,34 @@ router.get('/recharges', async (req, res) => {
     const companyId = req.user.company_id;
     const [[account]] = await pool.query('SELECT * FROM company_waba_accounts WHERE company_id = ? LIMIT 1', [companyId]);
 
-    let pinbotTransactions = [];
-    if (process.env.PINBOT_RESELLER_API_KEY && account?.waba_number) {
+    let liveRecharges = [];
+    if (account?.username && account?.password) {
+      try {
+        liveRecharges = await waapiPortalService.getLiveRecharges({
+          username: account.username,
+          password: account.password,
+        });
+      } catch (e) {
+        console.warn('Could not fetch WAAPI live recharges:', e.message);
+      }
+    }
+
+    let pinbotTransactions = liveRecharges;
+    if (pinbotTransactions.length === 0 && process.env.PINBOT_RESELLER_API_KEY && account?.waba_number) {
       try {
         const cdcRep = await pinbotReseller.getRechargeTransactionReport(account.waba_number);
-        if (cdcRep.ok && Array.isArray(cdcRep.data?.data)) {
-          pinbotTransactions = cdcRep.data.data;
+        const rawList = Array.isArray(cdcRep.data?.data?.data)
+          ? cdcRep.data.data.data
+          : (Array.isArray(cdcRep.data?.data) ? cdcRep.data.data : []);
+        if (cdcRep.ok && rawList.length > 0) {
+          pinbotTransactions = rawList.map((t) => ({
+            id: t.id,
+            amount: parseFloat(t.amt || t.amount) || 0,
+            date: t.transactiondate || t.entrytime || t.created_at,
+            created_at: t.entrytime || t.transactiondate || t.created_at,
+            particular: t.particular || 'Recharge amount has been received',
+            invoice_no: t.invoice_no,
+          }));
         }
       } catch (e) {
         console.warn('Could not fetch Pinbot recharge report:', e.message);
@@ -519,14 +594,7 @@ router.get('/recharges', async (req, res) => {
       [companyId]
     );
 
-    const fallbackRecharges = [
-      { id: 1, order_id: 'WABA-RCG-8921', amount: 1000.00, payment_method: 'Razorpay / UPI', status: 'completed', created_at: '2026-07-08 11:20:00' },
-      { id: 2, order_id: 'WABA-RCG-6412', amount: 500.00, payment_method: 'Net Banking', status: 'completed', created_at: '2026-08-15 15:45:10' },
-      { id: 3, order_id: 'WABA-RCG-3190', amount: 1000.00, payment_method: 'Razorpay / Card', status: 'completed', created_at: '2026-09-22 09:12:30' },
-    ];
-    const finalRecharges = (rows && rows.length > 0) ? rows : fallbackRecharges;
-
-    res.json({ recharges: finalRecharges, pinbotTransactions });
+    res.json({ recharges: rows || [], pinbotTransactions });
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch recharge logs' });
   }
@@ -541,24 +609,94 @@ router.get('/quality-report', async (req, res) => {
     const companyId = req.user.company_id;
     const [[account]] = await pool.query('SELECT * FROM company_waba_accounts WHERE company_id = ? LIMIT 1', [companyId]);
 
+    let liveReport = null;
+    if (account?.username && account?.password) {
+      try {
+        liveReport = await waapiPortalService.getLiveQualityReport({
+          username: account.username,
+          password: account.password,
+        });
+      } catch (e) {
+        console.warn('Could not fetch WAAPI live quality report:', e.message);
+      }
+    }
+
+    if (liveReport) {
+      return res.json({ success: true, report: liveReport });
+    }
+
     res.json({
       success: true,
       report: {
-        phone_number: account?.waba_number || '9177769654',
-        waba_id: account?.waba_id || '12542351561',
-        quality_rating: 'GREEN',
+        phone_number: account?.waba_number || '',
+        waba_id: account?.waba_id || '',
+        quality_rating: 'High',
         quality_status: 'HIGH',
-        status: account?.status === 'active' ? 'CONNECTED' : 'PENDING',
-        messaging_limit_tier: 'Tier 1 (1,000 recipients / 24 hrs)',
-        verified_name: account?.username || 'SurfSync Infotech Pvt. Ltd.',
+        status: account?.status === 'active' ? 'Connected' : 'Pending',
+        messaging_limit_tier: 'TIER_250',
+        verified_name: account?.username || 'WABA Account',
         code_verification_status: 'VERIFIED',
         platform_type: 'CLOUD_API',
-        throughput: '80 msgs/second',
+        throughput: 'STANDARD',
         last_updated: new Date().toISOString(),
       },
     });
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch quality signal report' });
+  }
+});
+
+/**
+ * 4bb. GET /api/company/waba/mmlite
+ * Real MMlite Intent Report from WAAPI
+ */
+router.get('/mmlite', async (req, res) => {
+  try {
+    const companyId = req.user.company_id;
+    const [[account]] = await pool.query('SELECT * FROM company_waba_accounts WHERE company_id = ? LIMIT 1', [companyId]);
+
+    let list = [];
+    if (account?.username && account?.password) {
+      try {
+        list = await waapiPortalService.getLiveMmlite({
+          username: account.username,
+          password: account.password,
+        });
+      } catch (e) {
+        console.warn('Could not fetch WAAPI live MMlite:', e.message);
+      }
+    }
+
+    res.json({ success: true, list });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to fetch MMlite report' });
+  }
+});
+
+/**
+ * 4bc. GET /api/company/waba/automatic-creative
+ * Real Automatic Creative Feature Specs from WAAPI
+ */
+router.get('/automatic-creative', async (req, res) => {
+  try {
+    const companyId = req.user.company_id;
+    const [[account]] = await pool.query('SELECT * FROM company_waba_accounts WHERE company_id = ? LIMIT 1', [companyId]);
+
+    let list = [];
+    if (account?.username && account?.password) {
+      try {
+        list = await waapiPortalService.getLiveAutomaticCreative({
+          username: account.username,
+          password: account.password,
+        });
+      } catch (e) {
+        console.warn('Could not fetch WAAPI live Automatic Creative:', e.message);
+      }
+    }
+
+    res.json({ success: true, list });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to fetch Automatic Creative report' });
   }
 });
 
@@ -586,165 +724,20 @@ router.get('/templates', async (req, res) => {
       }
     }
 
-    // Exact 14 live approved templates from waapi.surfsyncinfotech.in/whatsapp-templates
-    const liveApprovedTemplates = [
-      {
-        id: '39038269',
-        name: 'follow_up',
-        placeholders: '1, 2',
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '24-10-2026 17:40:31',
-        status: 'Approved',
-        body: 'Hello {{1}},\n\nGreetings from SurfSync Infotech Pvt. Ltd. .\nI am reaching out to share a quick update regarding {{2}}.\n\nOur team has reviewed your requirements and prepared all the necessary details to help you move forward smoothly.\n\nPlease let us know if you have sometime to connect with our team so we can assist you accordingly.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.\n₹23,749–₹47,499\n• AI Workflow Automation: ₹9,499–₹23,749 per workflow\n• Custom AI Integration: Starting at ₹33,249\n\n✅ 24/7 automated customer support\n✅ Lead capture and follow-up automation\n✅ WhatsApp messaging and CRM integration',
-      },
-      {
-        id: '39030395',
-        name: 'welcome',
-        placeholders: '1',
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 13:28:25',
-        status: 'Approved',
-        body: 'Hello {{1}},\n\nWelcome to SurfSync Infotech Pvt. Ltd. .\nThank you for reaching out to us. We are delighted to assist you with our next-generation digital and automation solutions.\n\nOur Core Specializations:\n• Official WhatsApp Business API & Chatbot Solutions\n• AI Workflow Automation & CRM Ingestion Pipelines\n• Enterprise Web & Mobile App Development\n• Cloud DevOps, Server Hardening & Infrastructure\n\nPlease reply directly to this message with your requirements, and our team will get in touch shortly.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.\n🌐 https://surfsyncinfotech.in',
-      },
-      {
-        id: '39013747',
-        name: 'hrms',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:32:21',
-        status: 'Approved',
-        body: 'Greetings from SurfSync Infotech Pvt. Ltd. .\n\nIntroducing the SurfSync Next-Gen HRMS Suite — Comprehensive human resource & payroll automation built for modern enterprises.\n\nKey Modules:\n• Real-time Biometric & Mobile Attendance Tracking\n• Automated Payroll Generation, Tax & Compliance\n• Employee Self-Service (ESS) Portal & Leave Management\n• Performance Analytics & Appraisal Reviews\n\nConnect with our product specialist today for a live interactive demo.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
-      },
-      {
-        id: '39013736',
-        name: 'swagat_suite',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:32:40',
-        status: 'Approved',
-        body: 'Greetings from SurfSync Infotech Pvt. Ltd. .\n\nDiscover Swagat Suite — The intelligent visitor management & smart reception automation system designed for corporate offices and facilities.\n\nHighlights:\n• Touchless QR-Code Visitor Check-in & Badge Printing\n• Instant WhatsApp & SMS Host Notifications\n• Digital NDA Signing & ID Verification\n• Detailed Analytics, Logs & Security Compliance\n\nReply to this message to request a 14-day free pilot for your premises.\n\nBest regards,\nSwagat Suite Team\nSurfSync Infotech Pvt. Ltd.',
-      },
-      {
-        id: '39013612',
-        name: 'career',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:35:08',
-        status: 'Approved',
-        body: 'Hello,\n\nExplore exciting career opportunities with SurfSync Infotech Pvt. Ltd. .\n\nWe are actively hiring for:\n• Full Stack Software Engineers (React, Node.js, Python)\n• Cloud DevOps & Infrastructure Specialists\n• WhatsApp API & AI Chatbot Developers\n• Business Development & Client Success Managers\n\nIf you are passionate about building next-gen software, send your resume to hr@surfsyncinfotech.in or reply directly to this message.\n\nBest regards,\nHuman Resources Team\nSurfSync Infotech Pvt. Ltd.',
-      },
-      {
-        id: '39013173',
-        name: 'products',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:33:03',
-        status: 'Approved',
-        body: 'Hello,\n\nDiscover our enterprise product portfolio at SurfSync Infotech Pvt. Ltd. .\n\nOur Platforms:\n• PatronPing Sales CRM: Multi-Channel Lead Management & Automation\n• Swagat Suite: Smart Visitor & Facility Reception System\n• SurfSync HRMS: Enterprise Workforce & Automated Payroll\n• AI FlowSync: Conversational AI & WhatsApp Automation\n\nReply to this message to get our detailed product brochure and pricing matrix.\n\nBest regards,\nProduct Strategy Team\nSurfSync Infotech Pvt. Ltd.',
-      },
-      {
-        id: '39013154',
-        name: 'ai_automation_solutions',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:33:32',
-        status: 'Approved',
-        body: 'Hello,\n\nAccelerate your operational efficiency with AI Automation Solutions by SurfSync Infotech.\n\nWhat We Deliver:\n• 24/7 AI-Powered WhatsApp Customer Support\n• Intelligent Lead Ingestion & Real-Time CRM Assignment\n• Automated Invoice Processing, OCR & Document Parsing\n• Predictive Pipeline & Customer Sentiment Analytics\n\nPricing Overview:\n• AI Workflow Automation: ₹9,499–₹23,749 per workflow\n• Custom AI Integration: Starting at ₹33,249\n\nReply to this chat to schedule your complimentary strategy consultation.\n\nBest regards,\nAI Solutions Division\nSurfSync Infotech Pvt. Ltd.',
-      },
-      {
-        id: '39013148',
-        name: 'cloud_devops_solutions',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:33:35',
-        status: 'Approved',
-        body: 'Hello,\n\nTransform and secure your infrastructure with Cloud & DevOps Solutions by SurfSync Infotech.\n\nOur Capabilities:\n• End-to-End Cloud Migration (AWS, Google Cloud, Azure)\n• Kubernetes, Docker Microservices & Autoscaling\n• Zero-Downtime Automated CI/CD Deployment Pipelines\n• 24/7 Security Auditing, Monitoring & Backup Solutions\n\nSchedule a consultation with our senior cloud architects today.\n\nBest regards,\nCloud & DevOps Team\nSurfSync Infotech Pvt. Ltd.',
-      },
-      {
-        id: '39013143',
-        name: 'website_mobile_app_development',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:32:33',
-        status: 'Approved',
-        body: 'Hello,\n\nBuild world-class digital products with SurfSync Infotech\'s Web & Mobile App Development team.\n\nOur Tech Stack:\n• High-performance React, Next.js & Vue frontends\n• Scalable Node.js, Python & Golang backend services\n• Native & Cross-Platform iOS / Android Apps (Flutter, React Native)\n• UI/UX Design & Rapid Prototyping\n\nReply to this message to schedule a scoping session.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
-      },
-      {
-        id: '39013158',
-        name: 'custom_software',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:32:21',
-        status: 'Approved',
-        body: 'Hello,\n\nNeed tailored software built specifically for your unique business workflows?\n\nSurfSync Infotech delivers custom enterprise software engineering:\n• Custom ERP, Billing & Inventory Management\n• Third-Party API Integrations & Microservice Hubs\n• Legacy System Migration & Database Optimization\n• Dedicated Engineering Pods\n\nLet\'s discuss your architectural requirements today.\n\nBest regards,\nTeam SurfSync Infotech Pvt. Ltd.',
-      },
-      {
-        id: '39013113',
-        name: 'services',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:32:13',
-        status: 'Approved',
-        body: 'Hello,\n\nWelcome to SurfSync Infotech — Your trusted end-to-end IT & Technology Partner.\n\nOur Core Services:\n• Custom Software & Web/Mobile App Development\n• WhatsApp Business API (WABA) & Chatbot Integration\n• Cloud DevOps & Server Infrastructure Management\n• AI Workflow Automation & Digital Transformation\n\nReply to this chat to connect with our senior consultant.\n\nBest regards,\nSurfSync Infotech Pvt. Ltd.',
-      },
-      {
-        id: '39013104',
-        name: 'main_menu',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '23-10-2026 10:41:13',
-        status: 'Approved',
-        body: 'Hello! Please select an option below to explore our services, products, or career opportunities.\n\nButtons:\n1. Explore Services\n2. Explore Products\n3. Career with Us',
-      },
-      {
-        id: '39013859',
-        name: 'greetings',
-        placeholders: null,
-        quality_score: 'NA',
-        category: 'Utility',
-        language: 'English',
-        created_at: '23-10-2026 10:35:51',
-        status: 'Approved',
-        body: 'Hello! 👋 Welcome to SurfSync Infotech Pvt. Ltd.\n\nThank you for contacting us. We have received your inquiry.\n\nPlease let us know how our team can help you today, and an executive will get back to you shortly.\n\nWebsite: https://surfsyncinfotech.in\nEmail: contact@surfsyncinfotech.in',
-      },
-      {
-        id: '335055',
-        name: 'testing',
-        placeholders: '1',
-        quality_score: 'NA',
-        category: 'Marketing',
-        language: 'English',
-        created_at: '07-07-2026 15:34:00',
-        status: 'Approved',
-        body: 'This is an automated test message from SurfSync Infotech WhatsApp API Gateway for user {{1}}. Confirmed operational.',
-      },
-    ];
+    // 1. Fetch 100% Real Live WAAPI Portal Templates for this company's account
+    let livePortalTemplates = [];
+    if (account?.username && account?.password) {
+      try {
+        livePortalTemplates = await waapiPortalService.getLiveTemplates({
+          username: account.username,
+          password: account.password,
+        });
+      } catch (e) {
+        console.warn('[WAAPI] Error fetching live templates for', account.username, e.message);
+      }
+    }
 
-    // Fetch custom created templates from database
+    // 2. Fetch custom created templates from database
     let customTemplates = [];
     try {
       const templateService = require('../services/templateSubmissionService');
@@ -770,7 +763,10 @@ router.get('/templates', async (req, res) => {
       is_custom: true,
     }));
 
-    let combined = [...formattedCustom, ...liveApprovedTemplates];
+    // Custom templates take precedence; merge with live portal templates
+    const customNames = new Set(formattedCustom.map((t) => t.name.toLowerCase()));
+    const nonDupeLive = livePortalTemplates.filter((t) => !customNames.has(t.name.toLowerCase()));
+    let combined = [...formattedCustom, ...nonDupeLive];
 
     // Filter out templates hidden/deleted by the company
     try {
@@ -950,7 +946,19 @@ router.post('/media', async (req, res) => {
  */
 router.get('/daily-report', async (req, res) => {
   try {
-    const livePortalData = await waapiPortalService.getLiveAccountData();
+    const companyId = req.user.company_id;
+    const [[account]] = await pool.query(
+      `SELECT * FROM company_waba_accounts WHERE company_id = ? AND status = 'active' LIMIT 1`,
+      [companyId]
+    );
+
+    let livePortalData = null;
+    if (account?.username && account?.password) {
+      livePortalData = await waapiPortalService.getLiveAccountData({
+        username: account.username,
+        password: account.password,
+      });
+    }
     if (livePortalData && livePortalData.monthlyStatistics && Array.isArray(livePortalData.monthlyStatistics.labels)) {
       const labels = livePortalData.monthlyStatistics.labels;
       const records = livePortalData.monthlyStatistics.record || [];
@@ -971,7 +979,6 @@ router.get('/daily-report', async (req, res) => {
       return res.json({ reports });
     }
 
-    const companyId = req.user.company_id;
     const [rows] = await pool.query(
       `SELECT 
         DATE(created_at) as date,

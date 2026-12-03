@@ -79,27 +79,43 @@ export default function AdminProvideDemoModal({ lead, isOpen, onClose, onSuccess
     try {
       const formattedLink = getCleanLink();
 
-      // 1. Send WhatsApp message directly via API
+      // 1. Send WhatsApp message directly via Meta Approved Template (bypasses 24-hr restriction)
+      let sentSuccess = false;
       try {
         await companyPortalApi.whatsappSendToLead(lead.id, {
-          type: 'text',
-          text: waMessage.trim(),
+          type: 'template',
+          template_name: 'follow_up',
+          params: [lead.name || 'there', `your requested demo website (${formattedLink})`],
+          language: 'en',
           phone: phone.trim(),
         });
-      } catch (waErr) {
-        console.warn('WhatsApp direct send note:', waErr.message);
+        sentSuccess = true;
+      } catch (tmplErr) {
+        console.warn('Template send note:', tmplErr.message);
+        // Fallback to direct text send if template had an issue
+        try {
+          await companyPortalApi.whatsappSendToLead(lead.id, {
+            type: 'text',
+            text: waMessage.trim(),
+            phone: phone.trim(),
+          });
+          sentSuccess = true;
+        } catch (txtErr) {
+          console.warn('WhatsApp direct send note:', txtErr.message);
+        }
       }
 
-      // 2. Update lead with demo_link, demo_sent_at, phone, status: 'followup'
+      // 2. Update lead with demo_link, demo_sent_at, demo_channel, phone, status: 'followup'
       await companyPortalApi.updateLead(lead.id, {
         demo_link: formattedLink,
         demo_sent_at: new Date().toISOString(),
+        demo_channel: 'whatsapp',
         phone: phone.trim(),
         status: 'followup',
         notes: adminNotes.trim() ? `[Admin Demo Note]: ${adminNotes.trim()}` : undefined,
       });
 
-      setSuccessMsg('Demo website sent successfully via WhatsApp! Rep moved to Follow-Up.');
+      setSuccessMsg('Demo website sent successfully via Official WhatsApp Template! Rep moved to Follow-Up.');
       setTimeout(() => {
         onSuccess?.();
         onClose();
@@ -140,7 +156,15 @@ export default function AdminProvideDemoModal({ lead, isOpen, onClose, onSuccess
         demoLink: formattedLink,
       });
 
-      setSuccessMsg(`Demo website email sent successfully to ${email.trim()}! Rep moved to Follow-Up.`);
+      // Update lead with demo_link, demo_sent_at, demo_channel, email, status: 'followup'
+      await companyPortalApi.updateLead(lead.id, {
+        demo_link: formattedLink,
+        demo_sent_at: new Date().toISOString(),
+        demo_channel: 'email',
+        email: email.trim(),
+        status: 'followup',
+        notes: adminNotes.trim() ? `[Admin Demo Note]: ${adminNotes.trim()}` : undefined,
+      });
       setTimeout(() => {
         onSuccess?.();
         onClose();
@@ -165,6 +189,7 @@ export default function AdminProvideDemoModal({ lead, isOpen, onClose, onSuccess
       await companyPortalApi.updateLead(lead.id, {
         demo_link: formattedLink || undefined,
         demo_sent_at: new Date().toISOString(),
+        demo_channel: 'direct',
         status: 'followup',
         notes: adminNotes.trim() ? `[Admin Demo Note]: ${adminNotes.trim()}` : undefined,
       });

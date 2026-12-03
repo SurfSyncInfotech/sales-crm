@@ -9,22 +9,33 @@ router.use(authRequired, requireSuperadmin);
 function invoiceNumber() {
   const d = new Date();
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  return `SS-${stamp}-${Math.floor(1000 + Math.random() * 9000)}`;
+  return `PP/2026-27/${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
 router.get('/', async (req, res) => {
   try {
-    const { company_id } = req.query;
+    const { company_id, plan_id, status } = req.query;
     let sql = `
-      SELECT pay.*, c.name AS company_name, p.name AS plan_name
+      SELECT pay.*, c.name AS company_name, c.email AS company_email, c.phone AS company_phone,
+             c.city AS company_city, c.state AS company_state,
+             p.name AS plan_name, p.duration_months
       FROM payments pay
       JOIN companies c ON c.id = pay.company_id
       LEFT JOIN subscription_plans p ON p.id = pay.plan_id
+      WHERE 1=1
     `;
     const params = [];
     if (company_id) {
-      sql += ' WHERE pay.company_id = ?';
+      sql += ' AND pay.company_id = ?';
       params.push(company_id);
+    }
+    if (plan_id && plan_id !== 'all') {
+      sql += ' AND pay.plan_id = ?';
+      params.push(plan_id);
+    }
+    if (status && status !== 'all') {
+      sql += ' AND pay.status = ?';
+      params.push(status);
     }
     sql += ' ORDER BY pay.created_at DESC LIMIT 200';
     const [rows] = await pool.query(sql, params);
@@ -54,16 +65,23 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ message: 'company_id and amount are required' });
     }
 
+    const numericAmount = Number(amount || 0);
+    const subtotal = Math.round((numericAmount / 1.18) * 100) / 100;
+    const gstAmount = Math.round((numericAmount - subtotal) * 100) / 100;
+
     await conn.beginTransaction();
 
     const [result] = await conn.query(
       `INSERT INTO payments
-        (company_id, plan_id, amount, billing_cycle, due_date, status, payment_method, invoice_number, paid_at, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (company_id, plan_id, amount, subtotal, gst_amount, plan_duration_months, billing_cycle, due_date, status, payment_method, invoice_number, paid_at, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         company_id,
         plan_id || null,
-        amount,
+        numericAmount,
+        subtotal,
+        gstAmount,
+        Number(extend_months || 1),
         billing_cycle,
         due_date || null,
         status,
@@ -142,17 +160,18 @@ router.patch('/:id/status', async (req, res) => {
           ? new Date(company.subscription_end)
           : new Date();
       
-      const extend_months = payment.billing_cycle === 'yearly' ? 12 : 1;
-      base.setMonth(base.getMonth() + extend_months);
+      const extend_months = payment.plan_duration_months || (payment.billing_cycle === 'yearly' ? 12 : 1);
+      base.setMonth(base.getMonth() + Number(extend_months));
 
       await conn.query(
         `UPDATE companies SET
           status = 'active',
           plan_id = COALESCE(?, plan_id),
           billing_cycle = ?,
+          subscription_duration_months = ?,
           subscription_end = ?
          WHERE id = ?`,
-        [payment.plan_id || null, payment.billing_cycle, base.toISOString().slice(0, 10), payment.company_id]
+        [payment.plan_id || null, payment.billing_cycle, extend_months, base.toISOString().slice(0, 10), payment.company_id]
       );
 
       await conn.query(

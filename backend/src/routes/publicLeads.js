@@ -257,6 +257,68 @@ router.post(
   })
 );
 
+router.post(
+  ['/indiamart/:webhookKey', '/n8n/:webhookKey'],
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const name =
+      body.SENDER_NAME ||
+      body.sender_name ||
+      body.name ||
+      body.customer_name ||
+      body.lead_name ||
+      'IndiaMART Buyer';
+    const phone =
+      body.SENDER_MOBILE ||
+      body.SENDER_MOBILE_ALT ||
+      body.sender_mobile ||
+      body.phone ||
+      body.mobile ||
+      body.contact_number ||
+      null;
+    const email = body.SENDER_EMAIL || body.sender_email || body.email || null;
+    const companyName =
+      body.SENDER_COMPANY || body.sender_company || body.company || body.lead_company || null;
+    const city = body.SENDER_CITY || body.sender_city || body.city || null;
+    const state = body.SENDER_STATE || body.sender_state || body.state || null;
+    const product = body.PRODUCT_NAME || body.product_name || body.product || body.subject || '';
+    const query =
+      body.QUERY_MESSAGE || body.query_message || body.message || body.notes || body.enquiry || '';
+    const queryId = body.QUERY_ID || body.query_id || '';
+
+    const notesParts = [];
+    if (product) notesParts.push(`Product: ${product}`);
+    if (city || state) notesParts.push(`Location: ${[city, state].filter(Boolean).join(', ')}`);
+    if (query) notesParts.push(`Inquiry: ${query}`);
+    if (queryId) notesParts.push(`IndiaMART Query ID: ${queryId}`);
+
+    const payload = {
+      ...body,
+      name,
+      phone,
+      email,
+      lead_company: companyName,
+      city: city || undefined,
+      state: state || undefined,
+      campaign: product ? `IndiaMART: ${product}` : 'IndiaMART Leads',
+      notes: notesParts.join('\n') || 'Inquiry received via IndiaMART / n8n automation',
+    };
+
+    const { lead, integration } = await ingestByWebhookKey(req.params.webhookKey, payload, {
+      expectedSlugs: ['indiamart', 'website-form', 'landing-pages'],
+    });
+
+    res.status(201).json({
+      ok: true,
+      success: true,
+      message: 'IndiaMART lead ingested successfully into PatronPing',
+      lead_id: lead.id,
+      lead_code: lead.lead_code,
+      lead,
+    });
+  })
+);
+
 router.get('/whatsapp/:webhookKey', metaVerify);
 router.post(
   '/whatsapp/:webhookKey',

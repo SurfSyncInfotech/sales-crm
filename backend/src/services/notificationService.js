@@ -205,6 +205,24 @@ async function notifyWhatsAppReply(lead, messageText = '') {
   });
 }
 
+// 8. Notify Salesperson that Admin has delivered demo website link to client
+async function notifyDemoDelivered(lead, salespersonId, demoLink, channel = 'WhatsApp') {
+  if (!lead) return;
+  const leadName = lead.name || 'Client';
+  const targetUserId = salespersonId || lead.claimed_by || lead.assigned_to;
+  if (!targetUserId) return;
+
+  return createNotification({
+    companyId: lead.company_id,
+    userId: targetUserId,
+    role: 'salesperson',
+    title: '🖥️ Demo Delivered to Client',
+    message: `Admin delivered demo website to ${leadName} via ${channel}. Lead moved to Follow-Up.`,
+    type: 'success',
+    link: '/sales/pipeline',
+  });
+}
+
 module.exports = {
   addClient,
   removeClient,
@@ -216,4 +234,5 @@ module.exports = {
   notifyDealWon,
   notifyDealLost,
   notifyWhatsAppReply,
+  notifyDemoDelivered,
 };

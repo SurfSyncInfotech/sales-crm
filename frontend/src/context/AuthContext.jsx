@@ -82,6 +82,30 @@ export function AuthProvider({ children }) {
     }
   }
 
+  function updateCompanyData(companyUpdate) {
+    if (!companyUpdate) return;
+    setCompanyUser((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        company: {
+          ...(prev.company || {}),
+          ...companyUpdate,
+        },
+      };
+    });
+    setSalesUser((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        company: {
+          ...(prev.company || {}),
+          ...companyUpdate,
+        },
+      };
+    });
+  }
+
   const value = useMemo(
     () => ({
       superadminUser,
@@ -91,6 +115,7 @@ export function AuthProvider({ children }) {
       login,
       setSalesSession,
       logout,
+      updateCompanyData,
       getUser: (portal) => {
         if (portal === 'sales') return salesUser;
         if (portal === 'company') return companyUser;
@@ -130,6 +155,7 @@ export function useAuth(portal) {
       login: (email, password, roleTag) => ctx.login(email, password, 'company', roleTag),
       logout: () => ctx.logout('company'),
       setSalesSession: ctx.setSalesSession,
+      updateCompanyData: ctx.updateCompanyData,
       portal: 'company',
       superadminUser: ctx.superadminUser,
       companyUser: ctx.companyUser,

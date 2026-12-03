@@ -911,7 +911,7 @@ h2 {
 .gov-table-tools select:focus {
   outline: none;
   border-color: #F68713;
-  box-shadow: 0 0 0 3px rgba(246, 135, 19, 0.15);
+  box-shadow: 0 0 0 3px var(--company-brand-soft, rgba(246,135,19,0.15));
 }
 
 .gov-table-scroll {
@@ -1236,8 +1236,9 @@ h2 {
 
 .lead-tabs button.active {
   background: #FFFFFF;
-  color: #111827;
+  color: var(--company-brand-color, #111827);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border-bottom: 2px solid var(--company-brand-color, #F68713);
 }
 
 .lead-sources-intro {
@@ -2208,17 +2209,91 @@ h2 {
   border-color: #D1D5DB;
 }
 
+:root {
+  --company-brand-color: #F68713;
+  --company-brand-rgb: 246, 135, 19;
+  --company-brand-soft: rgba(var(--company-brand-rgb, 246, 135, 19), 0.12);
+  --company-brand-border: rgba(var(--company-brand-rgb, 246, 135, 19), 0.28);
+
+  --primary-color: var(--company-brand-color, #F68713);
+  --primary-rgb: var(--company-brand-rgb, 246, 135, 19);
+  --primary-soft-color: var(--company-brand-soft, #FFF3E6);
+  --primary-strong-color: var(--company-brand-color, #F68713);
+  --primary-ink-color: var(--company-brand-color, #B65807);
+}
+
+/* Universal Company Brand Controls Across Entire Panel */
+.btn-primary-action,
+.gov-btn-primary,
+button.btn-primary,
+.btn-brand-primary {
+  background-color: var(--company-brand-color, #F68713) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--company-brand-color, #D96000) !important;
+}
+
+.btn-primary-action:hover:not(:disabled),
+.gov-btn-primary:hover:not(:disabled),
+button.btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+  box-shadow: 0 3px 8px var(--company-brand-border, rgba(0, 0, 0, 0.15));
+}
+
+/* Focus states on inputs, selects, and textareas */
+input:focus,
+select:focus,
+textarea:focus,
+.gov-table-tools input:focus,
+.gov-table-tools select:focus {
+  border-color: var(--company-brand-color, #F68713) !important;
+  box-shadow: 0 0 0 3px var(--company-brand-soft, var(--company-brand-soft, rgba(246,135,19,0.15))) !important;
+}
+
+/* Checkboxes, Radios */
+input[type="checkbox"]:checked,
+input[type="radio"]:checked {
+  accent-color: var(--company-brand-color, #F68713) !important;
+}
+
+/* Pagination active page */
+.gov-pagination button.active,
+.page-btn.active,
+.pagination-item.active,
+.gov-pagination .page-btn.active {
+  background-color: var(--company-brand-color, #F68713) !important;
+  border-color: var(--company-brand-color, #F68713) !important;
+  color: #FFFFFF !important;
+}
+
+/* Filter pills and active tabs across CRM pages */
+.tab-pill.active,
+.filter-chip.active,
+.lead-tab.active,
+.stage-tab.active,
+.tab-item.active {
+  background-color: var(--company-brand-soft, #FFF3E6) !important;
+  color: var(--company-brand-color, #F68713) !important;
+  border-color: var(--company-brand-border, var(--company-brand-border, rgba(246,135,19,0.3))) !important;
+}
+
+/* Brand badge / active chips */
+.brand-pill,
+.badge-active-brand {
+  background-color: var(--company-brand-soft, #FFF3E6) !important;
+  color: var(--company-brand-color, #F68713) !important;
+  border: 1px solid var(--company-brand-border, rgba(246, 135, 19, 0.2)) !important;
+}
+
 /* SurfSync Buttons */
 .btn-primary-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  background-color: #F68713;
-  background-image: linear-gradient(180deg, #F8942A 0%, #E26C04 100%);
+  background-color: var(--company-brand-color, #F68713);
   color: #FFFFFF !important;
-  border: 1px solid #D96000;
-  box-shadow: 0 1px 2px rgba(226, 108, 4, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--company-brand-color, #D96000);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.2);
   font-weight: 700;
   font-size: 0.85rem;
   padding: 0.55rem 1rem;
@@ -2230,14 +2305,14 @@ h2 {
 }
 
 .btn-primary-action:hover:not(:disabled) {
-  background-image: linear-gradient(180deg, #E26C04 0%, #C45700 100%);
-  box-shadow: 0 2px 4px rgba(226, 108, 4, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  opacity: 0.92;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
   transform: translateY(-1px);
 }
 
 .btn-primary-action:active:not(:disabled) {
   transform: translateY(0);
-  background-image: linear-gradient(180deg, #C45700 0%, #E26C04 100%);
+  opacity: 1;
 }
 
 .btn-primary-action:disabled {

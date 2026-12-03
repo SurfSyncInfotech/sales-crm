@@ -32,16 +32,16 @@ async function start() {
     await ensureCrmSchema({ silent: true });
     await ensureWabaSchema({ silent: true });
   } catch (err) {
-    console.error('Auto SQL migrate failed:', err.message);
-    process.exit(1);
+    console.warn('[Auto SQL migrate warning]:', err.message);
+    console.log('Continuing server startup with active database connection pool...');
   }
 
   const app = express();
   const PORT = process.env.PORT || 5000;
 
   app.use(cors());
-  app.use(express.json({ limit: '8mb' }));
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json({ limit: '25mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
   const fs = require('fs');
   const uploadsDir = path.resolve(__dirname, '../uploads');
@@ -87,6 +87,8 @@ async function start() {
     console.log(`SurfSync Studio API running on http://localhost:${PORT}`);
     const { startReminderWorker } = require('./services/whatsapp_reminder_runner');
     startReminderWorker(30000);
+    const { startSubscriptionScheduler } = require('./services/subscriptionRunner');
+    startSubscriptionScheduler();
   });
 }
 

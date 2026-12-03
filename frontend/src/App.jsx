@@ -25,6 +25,7 @@ import CompanyLeadsPage from './pages/CompanyLeadsPage';
 import PipelinePage from './pages/PipelinePage';
 import TasksPage from './pages/TasksPage';
 import QuotationsPage from './pages/QuotationsPage';
+import CompanyInvoicesPage from './pages/CompanyInvoicesPage';
 import CompanyFeedbackPage from './pages/CompanyFeedbackPage';
 import AutomationPage from './pages/AutomationPage';
 import CompanyWabaPage from './pages/CompanyWabaPage';
@@ -58,6 +59,19 @@ function HomeRedirect() {
 function LegacyCompanyLoginRedirect() {
   const { slug } = useParams();
   return <Navigate to={slug ? `/${slug}/login` : '/company/login'} replace />;
+}
+
+function UploadsRedirect() {
+  const backendBase = (import.meta.env.VITE_API_URL || 'https://backend.patronping.com/api')
+    .replace(/\/+$/, '')
+    .replace(/\/api$/, '');
+  const target = `${backendBase}${window.location.pathname}${window.location.search}`;
+  window.location.replace(target);
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', fontFamily: 'sans-serif' }}>
+      Loading document...
+    </div>
+  );
 }
 
 export default function App() {
@@ -114,6 +128,7 @@ export default function App() {
               <Route path="pipeline" element={<PipelinePage />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="quotations" element={<QuotationsPage />} />
+              <Route path="invoices" element={<CompanyInvoicesPage />} />
               <Route path="feedbacks" element={<CompanyFeedbackPage />} />
               <Route path="feedback" element={<CompanyFeedbackPage />} />
               <Route path="automation" element={<AutomationPage />} />
@@ -138,6 +153,7 @@ export default function App() {
               <Route path="pipeline" element={<PipelinePage />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="quotations" element={<QuotationsPage />} />
+              <Route path="invoices" element={<CompanyInvoicesPage />} />
               <Route path="feedbacks" element={<CompanyFeedbackPage />} />
               <Route path="feedback" element={<CompanyFeedbackPage />} />
               <Route path="automation" element={<AutomationPage />} />
@@ -168,6 +184,7 @@ export default function App() {
             </Route>
           </Route>
 
+          <Route path="/uploads/*" element={<UploadsRedirect />} />
           <Route path="/" element={<LandingPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

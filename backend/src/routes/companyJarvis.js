@@ -1278,10 +1278,8 @@ ROLE & LIMITATIONS:
 
     // Check if tools were called
     if (assistantMessage?.tool_calls && assistantMessage.tool_calls.length > 0) {
-      const toolMessages = [];
-      const executedResults = [];
-
-      for (const toolCall of assistantMessage.tool_calls) {
+      // Execute all tool calls in parallel for high speed DB resolution
+      const toolExecutionPromises = assistantMessage.tool_calls.map(async (toolCall) => {
         const functionName = toolCall.function.name;
         let functionArgs = {};
         try {
@@ -1291,18 +1289,33 @@ ROLE & LIMITATIONS:
         }
 
         const toolResult = await executeTool(functionName, functionArgs, req.user, message, history);
-        executedResults.push({ tool: functionName, args: functionArgs, result: toolResult });
+        return {
+          toolCall,
+          executed: { tool: functionName, args: functionArgs, result: toolResult },
+          toolMessage: {
+            role: 'tool',
+            tool_call_id: toolCall.id,
+            content: JSON.stringify(toolResult),
+          },
+        };
+      });
 
-        toolMessages.push({
-          role: 'tool',
-          tool_call_id: toolCall.id,
-          content: JSON.stringify(toolResult),
-        });
-      }
+      const resolvedCalls = await Promise.all(toolExecutionPromises);
+      const executedResults = resolvedCalls.map((r) => r.executed);
+      const toolMessages = resolvedCalls.map((r) => r.toolMessage);
 
-      // Feed tool results back to OpenAI for natural voice formulation
+      // Fast, ultra-accurate second call prompt based strictly on verified DB data
+      const fastAccuracyPrompt = `You are J.A.R.V.I.S., Chief Operations AI for PatronPing CRM.
+CRITICAL ACCURACY REQUIREMENT:
+1. Formulate a crisp, polite spoken response based STRICTLY and ONLY on the verified live database results returned by the tools.
+2. NEVER invent fake names, fake lead counts, fake salespeople, or hallucinate data. If 0 records or no leads were found in the database, state clearly that none were found.
+3. State exact numbers, names, or values directly from the tool results.
+4. Keep the response concise, clear, and direct (1-2 sentences). Currency is always Indian Rupees (₹).`;
+
       const secondCallMessages = [
-        ...messages,
+        { role: 'system', content: fastAccuracyPrompt },
+        ...history.slice(-2),
+        { role: 'user', content: message.trim() },
         assistantMessage,
         ...toolMessages,
       ];
@@ -1316,13 +1329,13 @@ ROLE & LIMITATIONS:
         body: JSON.stringify({
           model: OPENAI_CHAT_MODEL,
           messages: secondCallMessages,
-          max_tokens: 250,
-          temperature: 0.2,
+          max_tokens: 180,
+          temperature: 0.1,
         }),
       });
 
       const secondData = await secondResponse.json();
-      const finalReply = secondData.choices[0]?.message?.content || 'Action executed successfully, Sir.';
+      const finalReply = secondData.choices?.[0]?.message?.content || 'Action executed successfully, Sir.';
 
       return res.json({
         reply: finalReply,
@@ -1466,7 +1479,7 @@ router.post('/speak', async (req, res) => {
       },
       body: JSON.stringify({
         model: 'tts-1',
-        input: text.slice(0, 400),
+        input: text.slice(0, 240),
         voice: voice || OPENAI_TTS_VOICE || 'fable',
         response_format: 'mp3',
       }),

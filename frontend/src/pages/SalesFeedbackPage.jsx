@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { salesApi } from '../api/client';
 import WhatsAppChatModal from '../components/WhatsAppChatModal';
+import WhatsAppIcon from '../components/WhatsAppIcon';
 import CampaignFilterDropdown from '../components/CampaignFilterDropdown';
 
 function timeAgo(dateString) {
@@ -379,7 +380,7 @@ export default function SalesFeedbackPage() {
                               style={{ width: '26px', height: '26px', borderRadius: '6px', backgroundColor: '#DCFCE7', color: '#16A34A', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                               title="WhatsApp"
                             >
-                              <MessageSquare size={12} />
+                              <WhatsAppIcon size={13} color="#16A34A" />
                             </button>
                           </>
                         )}

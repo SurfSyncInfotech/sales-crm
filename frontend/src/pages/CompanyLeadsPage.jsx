@@ -126,10 +126,26 @@ function getSourceIcon(slug) {
       return { icon: Globe, color: '#2A9CB8', bg: '#E8F6FA' };
     case 'landing-pages':
       return { icon: Layers, color: '#F68713', bg: '#FFF3E6' };
+    case 'indiamart':
+      return { icon: Target, color: '#00A699', bg: '#E6F7F5' };
     default:
       return { icon: Globe, color: '#6B7280', bg: '#F3F4F6' };
   }
 }
+
+// 1st Row: Google Ads, WhatsApp, Calling
+// 2nd Row: Facebook Ads, Website Form, Landing Pages
+// 3rd Row: IndiaMART & n8n, Excel Uploads
+const INTEGRATION_DISPLAY_ORDER = [
+  'google-ads',
+  'whatsapp',
+  'calling',
+  'facebook-ads',
+  'website-form',
+  'landing-pages',
+  'indiamart',
+  'excel-upload',
+];
 
 export default function CompanyLeadsPage() {
   const { user } = useAuth('company');
@@ -137,6 +153,13 @@ export default function CompanyLeadsPage() {
   const PUBLIC_API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '') + '/public/leads';
 
   const [sources, setSources] = useState([]);
+  const orderedSources = useMemo(() => {
+    return [...sources].sort((a, b) => {
+      const idxA = INTEGRATION_DISPLAY_ORDER.indexOf(a.slug);
+      const idxB = INTEGRATION_DISPLAY_ORDER.indexOf(b.slug);
+      return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+    });
+  }, [sources]);
   const [team, setTeam] = useState([]);
   const [leads, setLeads] = useState([]);
   const [pageSize, setPageSize] = useState(15);
@@ -609,9 +632,19 @@ export default function CompanyLeadsPage() {
   async function assignLead(leadId, assignedTo) {
     setBusy(true);
     try {
-      await companyPortalApi.updateLead(leadId, {
-        assigned_to: assignedTo ? Number(assignedTo) : null,
-      });
+      if (!assignedTo) {
+        // Unassigning: clear assigned_to and claimed_by, reset status to 'new' (open pool)
+        await companyPortalApi.updateLead(leadId, {
+          assigned_to: null,
+          claimed_by: null,
+          status: 'new',
+        });
+      } else {
+        await companyPortalApi.updateLead(leadId, {
+          assigned_to: Number(assignedTo),
+          claimed_by: Number(assignedTo),
+        });
+      }
       await loadLeads(page);
     } catch (err) {
       setError(err.message);
@@ -623,7 +656,16 @@ export default function CompanyLeadsPage() {
   async function updateStatus(leadId, status) {
     setBusy(true);
     try {
-      await companyPortalApi.updateLead(leadId, { status });
+      if (status === 'new') {
+        // Moving to 'new' means unassigning from rep and returning to open pool
+        await companyPortalApi.updateLead(leadId, {
+          status: 'new',
+          assigned_to: null,
+          claimed_by: null,
+        });
+      } else {
+        await companyPortalApi.updateLead(leadId, { status });
+      }
       await loadLeads(page);
     } catch (err) {
       setError(err.message);
@@ -851,7 +893,7 @@ export default function CompanyLeadsPage() {
       {/* Top Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#F68713', marginBottom: '4px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--company-brand-color, #F68713)', marginBottom: '4px' }}>
             <span>Commercial Operations</span>
             <span style={{ color: '#D1D5DB' }}>/</span>
             <span>Inbound Pipeline</span>
@@ -896,7 +938,7 @@ export default function CompanyLeadsPage() {
               height: '38px',
               padding: '0 16px',
               borderRadius: '9px',
-              backgroundColor: '#F68713',
+              backgroundColor: 'var(--company-brand-color, #F68713)',
               color: '#FFFFFF',
               border: 'none',
               fontSize: '13px',
@@ -905,7 +947,7 @@ export default function CompanyLeadsPage() {
               alignItems: 'center',
               gap: '6px',
               cursor: 'pointer',
-              boxShadow: '0 1px 3px rgba(246,135,19,0.3)',
+              boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))',
             }}
           >
             <Plus size={14} />
@@ -1104,12 +1146,12 @@ export default function CompanyLeadsPage() {
                 padding: '0 20px',
                 borderRadius: '8px',
                 border: 'none',
-                backgroundColor: '#F68713',
+                backgroundColor: 'var(--company-brand-color, #F68713)',
                 color: '#FFFFFF',
                 fontSize: '13px',
                 fontWeight: 700,
                 cursor: busy ? 'not-allowed' : 'pointer',
-                boxShadow: '0 1px 3px rgba(246,135,19,0.3)',
+                boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))',
               }}
             >
               {busy ? 'Saving Lead…' : 'Save & Distribute Lead'}
@@ -1151,8 +1193,8 @@ export default function CompanyLeadsPage() {
           )}
 
           {/* Cards Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px', alignItems: 'start' }}>
-            {sources.map((source) => {
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px', alignItems: 'start' }}>
+            {orderedSources.map((source) => {
               const enabled = Number(source.is_enabled) === 1;
               const isFacebook = source.slug === 'facebook-ads';
               const isExcel = source.slug === 'excel-upload';
@@ -1439,7 +1481,7 @@ export default function CompanyLeadsPage() {
                               style={{
                                 width: '100%',
                                 height: '36px',
-                                backgroundColor: '#F68713',
+                                backgroundColor: 'var(--company-brand-color, #F68713)',
                                 color: '#FFFFFF',
                                 border: 'none',
                                 borderRadius: '8px',
@@ -1450,7 +1492,7 @@ export default function CompanyLeadsPage() {
                                 justifyContent: 'center',
                                 gap: '6px',
                                 cursor: 'pointer',
-                                boxShadow: '0 1px 3px rgba(246,135,19,0.3)',
+                                boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))',
                               }}
                             >
                               <Upload size={14} />
@@ -1487,7 +1529,7 @@ export default function CompanyLeadsPage() {
                               style={{
                                 height: '36px',
                                 padding: '0 14px',
-                                backgroundColor: '#F68713',
+                                backgroundColor: 'var(--company-brand-color, #F68713)',
                                 color: '#FFFFFF',
                                 border: 'none',
                                 borderRadius: '8px',
@@ -1634,8 +1676,70 @@ export default function CompanyLeadsPage() {
                         </div>
                       )}
 
+                      {/* IndiaMART & n8n Automation Webhook */}
+                      {source.slug === 'indiamart' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                          <div style={{ fontSize: '12px', color: '#4B5563', lineHeight: 1.5 }}>
+                            Connect your <strong>n8n automation</strong> workflow to instantly push IndiaMART buyer inquiries directly into PatronPing.
+                          </div>
+
+                          <div>
+                            <label style={{ fontSize: '11px', fontWeight: 800, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '6px' }}>
+                              Inbound Webhook URL (POST)
+                            </label>
+                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                              <input
+                                type="text"
+                                readOnly
+                                value={`${PUBLIC_API_BASE}/indiamart/${source.webhook_key}`}
+                                style={{
+                                  flex: 1,
+                                  backgroundColor: '#F8FAFC',
+                                  border: '1px solid #E2E8F0',
+                                  borderRadius: '8px',
+                                  padding: '8px 12px',
+                                  fontSize: '12px',
+                                  fontFamily: 'monospace',
+                                  color: '#0F172A',
+                                  outline: 'none',
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(`${PUBLIC_API_BASE}/indiamart/${source.webhook_key}`);
+                                  setUploadMsg('Webhook URL copied to clipboard! Paste it into your n8n HTTP Request node.');
+                                  setTimeout(() => setUploadMsg(''), 4000);
+                                }}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  backgroundColor: '#0F172A',
+                                  color: '#FFFFFF',
+                                  border: 'none',
+                                  borderRadius: '8px',
+                                  padding: '8px 14px',
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                <Copy size={13} />
+                                <span>Copy URL</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div style={{ backgroundColor: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', padding: '10px 12px', fontSize: '11px', color: '#166534', lineHeight: 1.5 }}>
+                            <strong>n8n Setup:</strong> Add an <code>HTTP Request</code> node with Method: <code>POST</code> and Body: <code>JSON</code>. Standard IndiaMART fields (<code>SENDER_NAME</code>, <code>SENDER_MOBILE</code>, <code>PRODUCT_NAME</code>, <code>QUERY_MESSAGE</code>) are automatically mapped!
+                          </div>
+                        </div>
+                      )}
+
                       {/* Generic Channels */}
-                      {!isFacebook && !isExcel && !isForm && source.slug !== 'whatsapp' && (
+                      {!isFacebook && !isExcel && !isForm && source.slug !== 'whatsapp' && source.slug !== 'indiamart' && (
                         <div style={{ fontSize: '12px', color: '#6B7280' }}>
                           {enabled ? 'Channel active — incoming leads sync to inbox automatically.' : 'Enable to start receiving leads from this channel.'}
                         </div>
@@ -1753,7 +1857,7 @@ export default function CompanyLeadsPage() {
                 style={{
                   height: '36px',
                   padding: '0 14px',
-                  backgroundColor: '#F68713',
+                  backgroundColor: 'var(--company-brand-color, #F68713)',
                   color: '#FFFFFF',
                   border: 'none',
                   borderRadius: '8px',
@@ -1923,10 +2027,17 @@ export default function CompanyLeadsPage() {
                                   }}
                                 >
                                   <option value="new">New</option>
+                                  <option value="claimed">Claimed</option>
                                   <option value="contacted">Contacted</option>
+                                  <option value="interested">Interested</option>
                                   <option value="qualified">Qualified</option>
+                                  <option value="followup">Follow-Up</option>
+                                  <option value="demo_requested">Demo Requested</option>
+                                  <option value="quotation_requested">Quote Requested</option>
+                                  <option value="quotation_sent">Quote Sent</option>
                                   <option value="won">Won</option>
                                   <option value="lost">Lost</option>
+                                  <option value="not_interested">Not Interested</option>
                                 </select>
                               </td>
                             );

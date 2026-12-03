@@ -27,6 +27,8 @@ export default function CompanyLoginPage() {
 
   // Standard login state
   const [companyName, setCompanyName] = useState('');
+  const [companyLogo, setCompanyLogo] = useState('');
+  const [brandColor, setBrandColor] = useState('#F68713');
   const [email, setEmail] = useState(searchParams.get('email') || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -47,6 +49,7 @@ export default function CompanyLoginPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [trialExpiredInfo, setTrialExpiredInfo] = useState(null);
 
   const [selectedRole, setSelectedRole] = useState('admin');
   const [availableRoles, setAvailableRoles] = useState([
@@ -72,6 +75,8 @@ export default function CompanyLoginPage() {
       .companyPortal(slug)
       .then((data) => {
         setCompanyName(data.company.name);
+        if (data.company.logo_url) setCompanyLogo(data.company.logo_url);
+        if (data.company.primary_color) setBrandColor(data.company.primary_color);
         if (data.company.admin_email) setEmail(data.company.admin_email);
         if (Array.isArray(data.roles) && data.roles.length > 0) {
           setAvailableRoles(data.roles);
@@ -131,7 +136,11 @@ export default function CompanyLoginPage() {
       const companySlug = slug || loggedInUser?.company?.slug || loggedInUser?.company_slug;
       navigate(companySlug ? `/${companySlug}` : '/company');
     } catch (err) {
-      setError(err.message || 'Login failed. Please check your credentials.');
+      if (err.code === 'TRIAL_EXPIRED' || err.data?.code === 'TRIAL_EXPIRED') {
+        setTrialExpiredInfo(err.data || { expired: true, message: err.message });
+      } else {
+        setError(err.message || 'Login failed. Please check your credentials.');
+      }
     } finally {
       setBusy(false);
     }
@@ -229,27 +238,199 @@ export default function CompanyLoginPage() {
       <div
         style={{
           width: '100%',
-          maxWidth: '440px',
+          maxWidth: trialExpiredInfo ? '920px' : '440px',
           backgroundColor: '#FFFFFF',
           borderRadius: '16px',
           border: '1px solid #E6E9EE',
           padding: '2.25rem 2rem',
           boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.04), 0 8px 10px -6px rgba(0, 0, 0, 0.02)',
           boxSizing: 'border-box',
+          transition: 'max-width 0.25s ease',
         }}
       >
-        {/* 1. STANDARD LOGIN FORM */}
-          {mode === 'login' && (
+        {/* TRIAL EXPIRED VIEW: Displays available subscription plans */}
+        {trialExpiredInfo ? (
+          <div>
+            <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+              <div
+                style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '12px',
+                  backgroundColor: '#FEF2F2',
+                  color: '#DC2626',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: '12px',
+                }}
+              >
+                <Lock size={24} />
+              </div>
+              <h2 style={{ fontSize: '1.45rem', fontWeight: 900, color: '#111827', margin: 0 }}>
+                Trial Expired: {trialExpiredInfo.company_name || companyName || 'Company Portal'}
+              </h2>
+              <p style={{ margin: '8px auto 0', fontSize: '0.88rem', color: '#6B7280', maxWidth: '580px' }}>
+                Your organization's free trial period has concluded. Admin Panel access is currently restricted.
+                Choose a plan below to reactivate your sales team, customer leads, and WhatsApp communication hub.
+              </p>
+            </div>
+
+            {/* Plans Grid */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                gap: '18px',
+                marginBottom: '24px',
+              }}
+            >
+              {/* Plan 1: Starter */}
+              <div
+                style={{
+                  padding: '22px',
+                  borderRadius: '14px',
+                  border: '1px solid #E2E8F0',
+                  backgroundColor: '#FAFBFC',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#07A96A', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Starter Plan
+                    </span>
+                    <span style={{ padding: '2px 8px', borderRadius: '999px', backgroundColor: '#E8F8F0', color: '#07A96A', fontSize: '11px', fontWeight: 800 }}>
+                      Monthly
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#0F172A', marginTop: '8px' }}>
+                    ₹3,999 <span style={{ fontSize: '13px', fontWeight: 600, color: '#64748B' }}>+ 18% GST / mo</span>
+                  </div>
+                  <ul style={{ paddingLeft: '18px', margin: '16px 0', fontSize: '13px', color: '#334155', lineHeight: '1.6' }}>
+                    <li><strong>2</strong> Sales Representative Seats</li>
+                    <li><strong>5,000</strong> Lead Storage Capacity</li>
+                    <li>Official Meta WhatsApp API Integration</li>
+                    <li>Dedicated WhatsApp Chat Logs & Analytics</li>
+                    <li>AI Voice Agent (Interaction Analysis & Reports)</li>
+                  </ul>
+                </div>
+                <a
+                  href={`mailto:billing@patronping.com?subject=Subscribe to Starter Plan - ${encodeURIComponent(trialExpiredInfo.company_name || 'My Company')}`}
+                  style={{
+                    display: 'block',
+                    padding: '10px 0',
+                    textAlign: 'center',
+                    borderRadius: '8px',
+                    backgroundColor: '#0F172A',
+                    color: '#FFFFFF',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Activate Starter Plan
+                </a>
+              </div>
+
+              {/* Plan 2: Growth */}
+              <div
+                style={{
+                  padding: '22px',
+                  borderRadius: '14px',
+                  border: '2px solid #07A96A',
+                  backgroundColor: '#FFFFFF',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  boxShadow: '0 4px 12px rgba(7, 169, 106, 0.08)',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#07A96A', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Growth Plan
+                    </span>
+                    <span style={{ padding: '2px 8px', borderRadius: '999px', backgroundColor: '#07A96A', color: '#FFFFFF', fontSize: '11px', fontWeight: 800 }}>
+                      4 Months
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '26px', fontWeight: 900, color: '#0F172A', marginTop: '8px' }}>
+                    ₹11,999 <span style={{ fontSize: '13px', fontWeight: 600, color: '#64748B' }}>for 4 months</span>
+                  </div>
+                  <ul style={{ paddingLeft: '18px', margin: '16px 0', fontSize: '13px', color: '#334155', lineHeight: '1.6' }}>
+                    <li><strong>5</strong> Sales Representative Seats</li>
+                    <li><strong>15,000</strong> Lead Storage Capacity</li>
+                    <li>Official Meta WhatsApp API Integration</li>
+                    <li>Dedicated WhatsApp Chat Logs & Analytics</li>
+                    <li>AI Voice Agent (Interaction Analysis & Reports)</li>
+                  </ul>
+                </div>
+                <a
+                  href={`mailto:billing@patronping.com?subject=Subscribe to Growth Plan - ${encodeURIComponent(trialExpiredInfo.company_name || 'My Company')}`}
+                  style={{
+                    display: 'block',
+                    padding: '10px 0',
+                    textAlign: 'center',
+                    borderRadius: '8px',
+                    background: 'linear-gradient(180deg, #07A96A 0%, #036F45 100%)',
+                    color: '#FFFFFF',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                  }}
+                >
+                  Activate Growth Plan
+                </a>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '14px', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setTrialExpiredInfo(null)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#64748B',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}
+              >
+                ← Back to Login Credentials
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* 1. STANDARD LOGIN FORM */}
+            {mode === 'login' && (
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
               <div>
+                {/* Custom Company Logo or PatronPing Logo */}
+                <div style={{ marginBottom: '14px', display: 'flex', alignItems: 'center' }}>
+                  <img
+                    src={companyLogo || '/patronping-logo.png'}
+                    alt={companyName || 'PatronPing'}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = '/patronping-logo.png';
+                    }}
+                    style={{ maxHeight: '42px', maxWidth: '180px', objectFit: 'contain' }}
+                  />
+                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.35rem' }}>
                   <div
                     style={{
                       width: '28px',
                       height: '28px',
                       borderRadius: '6px',
-                      backgroundColor: '#FFF3E6',
-                      color: '#F68713',
+                      backgroundColor: `${brandColor}18`,
+                      color: brandColor,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -797,7 +978,9 @@ export default function CompanyLoginPage() {
               </button>
             </div>
           )}
-        </div>
-      </div>
-  );
+        </>
+      )}
+    </div>
+  </div>
+);
 }

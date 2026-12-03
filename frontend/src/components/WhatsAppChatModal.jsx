@@ -20,6 +20,7 @@ import {
   MessageSquareText,
   Lock,
   FileText,
+  Download,
   UserCheck,
   MoreVertical,
   ChevronDown,
@@ -146,6 +147,89 @@ function formatChatDateTime(isoString) {
     return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   } catch (e) {
     return '';
+  }
+}
+
+function getLeadActivityStatus(messages, currentLead) {
+  // Find last incoming message from the lead
+  const lastInbound = Array.isArray(messages)
+    ? [...messages].reverse().find((m) => m.direction === 'in')
+    : null;
+
+  const lastAnyMsg = Array.isArray(messages) && messages.length > 0
+    ? messages[messages.length - 1]
+    : null;
+
+  const activityTime = lastInbound?.created_at || currentLead?.last_message_at || lastAnyMsg?.created_at;
+
+  if (!activityTime) {
+    return {
+      statusText: 'Offline',
+      isRecent: false,
+    };
+  }
+
+  try {
+    const actDate = new Date(activityTime);
+    if (isNaN(actDate.getTime())) {
+      return { statusText: 'Offline', isRecent: false };
+    }
+    const now = new Date();
+    const diffMs = now.getTime() - actDate.getTime();
+    const diffMins = Math.floor(diffMs / (60 * 1000));
+    const diffHours = Math.floor(diffMs / (3600 * 1000));
+
+    // If inbound received in the last 15 minutes
+    if (lastInbound && diffMins < 15) {
+      return {
+        statusText: 'Active now',
+        isRecent: true,
+      };
+    }
+
+    // If within 24 hours (WhatsApp session window)
+    if (lastInbound && diffHours < 24) {
+      if (diffHours < 1) {
+        return {
+          statusText: `Active ${diffMins}m ago`,
+          isRecent: true,
+        };
+      }
+      const timeStr = actDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+      const isToday = actDate.toDateString() === now.toDateString();
+      return {
+        statusText: isToday ? `Active today at ${timeStr}` : `Active yesterday at ${timeStr}`,
+        isRecent: true,
+      };
+    }
+
+    // Older activity or only outbound
+    const isToday = actDate.toDateString() === now.toDateString();
+    if (isToday) {
+      const timeStr = actDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+      return {
+        statusText: `Last seen today at ${timeStr}`,
+        isRecent: false,
+      };
+    }
+
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    if (actDate.toDateString() === yesterday.toDateString()) {
+      const timeStr = actDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+      return {
+        statusText: `Last seen yesterday at ${timeStr}`,
+        isRecent: false,
+      };
+    }
+
+    const dateStr = actDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    return {
+      statusText: `Last seen ${dateStr}`,
+      isRecent: false,
+    };
+  } catch (e) {
+    return { statusText: 'Offline', isRecent: false };
   }
 }
 
@@ -757,6 +841,7 @@ export default function WhatsAppChatModal({
           {/* ==================== RIGHT COLUMN: CHAT OR EMPTY SCREEN ==================== */}
           {(() => {
             const currentLead = activeLead || conversations.find((c) => c.lead_id === selectedLeadId);
+            const activityInfo = currentLead ? getLeadActivityStatus(messages, currentLead) : null;
             return (
               <div className={`wa-chat-col ${mobileView === 'list' ? 'mobile-hide' : ''}`}>
                 {selectedLeadId && currentLead ? (
@@ -809,8 +894,14 @@ export default function WhatsAppChatModal({
                             )}
                           </div>
                           <div className="wa-active-subtitle">
-                            <span className="wa-online-text">● Online</span>
-                            <span>•</span>
+                            {activityInfo && (
+                              <>
+                                <span className={activityInfo.isRecent ? 'wa-online-text' : 'wa-offline-text'}>
+                                  {activityInfo.isRecent ? '● ' : ''}{activityInfo.statusText}
+                                </span>
+                                <span>•</span>
+                              </>
+                            )}
                             <span style={{ fontFamily: 'monospace' }}>{currentLead.phone}</span>
                             {currentLead.salesperson_name && (
                               <span className="wa-rep-text">
@@ -1008,6 +1099,47 @@ export default function WhatsAppChatModal({
                             ? candidate
                             : '';
 
+                        // Check for attached PDF Quotation or Document
+                        const isDoc =
+                          m.msg_type === 'document' ||
+                          Boolean(payloadData?.document) ||
+                          (typeof m.body === 'string' && /\.pdf(\?.*)?$/i.test(m.body)) ||
+                          (typeof m.body === 'string' && m.body.includes('/uploads/quotations/'));
+                        let docPdfUrl = null;
+                        let docPdfName = 'Quotation.pdf';
+
+                        if (isDoc) {
+                          if (payloadData?.document?.link) {
+                            docPdfUrl = payloadData.document.link;
+                            docPdfName = payloadData.document.filename || 'Quotation.pdf';
+                          } else if (payloadData?.link && /\.pdf/i.test(payloadData.link)) {
+                            docPdfUrl = payloadData.link;
+                            docPdfName = payloadData.filename || 'Quotation.pdf';
+                          } else if (typeof m.body === 'string') {
+                            const pdfMatch = m.body.match(/(https?:\/\/[^\s]+\.pdf|\/uploads\/quotations\/[^\s]+\.pdf)/i);
+                            if (pdfMatch) {
+                              docPdfUrl = pdfMatch[1];
+                              const nameMatch = docPdfUrl.match(/([^\/]+\.pdf)/i);
+                              if (nameMatch) {
+                                docPdfName = decodeURIComponent(nameMatch[1].replace(/^[0-9]+-/, ''));
+                              }
+                            }
+                          }
+                          if (docPdfUrl) {
+                            const backendBase = (API_BASE || '').replace(/\/api\/?$/, '');
+                            if (!docPdfUrl.startsWith('http://') && !docPdfUrl.startsWith('https://')) {
+                              docPdfUrl = `${backendBase}${docPdfUrl.startsWith('/') ? '' : '/'}${docPdfUrl}`;
+                            } else if (docPdfUrl.includes('patronping.com/uploads/') && !docPdfUrl.includes('backend.patronping.com')) {
+                              docPdfUrl = docPdfUrl.replace('https://patronping.com/uploads/', 'https://backend.patronping.com/uploads/');
+                            }
+                          }
+                        }
+
+                        let displayTextClean = displayText;
+                        if (docPdfUrl && displayTextClean) {
+                          displayTextClean = displayTextClean.replace(/\n*Quotation PDF:\s*https?:\/\/[^\s]+/gi, '').trim();
+                        }
+
                         const msgDate = m.created_at ? new Date(m.created_at) : null;
                         const dateKey = msgDate && !isNaN(msgDate.getTime()) ? msgDate.toDateString() : null;
                         let showDateBadge = false;
@@ -1118,10 +1250,90 @@ export default function WhatsAppChatModal({
                                   </div>
                                 )}
 
+                                {/* Document/PDF Preview Card */}
+                                {docPdfUrl && (
+                                  <div
+                                    style={{
+                                      backgroundColor: isOutbound ? '#E7FCE3' : '#F0F2F5',
+                                      borderRadius: '8px',
+                                      padding: '9px 12px',
+                                      marginBottom: displayTextClean ? '8px' : '2px',
+                                      border: '1px solid rgba(0,0,0,0.08)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'space-between',
+                                      gap: '12px',
+                                      minWidth: '240px',
+                                      maxWidth: '300px',
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                                      <div
+                                        style={{
+                                          width: '34px',
+                                          height: '34px',
+                                          borderRadius: '8px',
+                                          backgroundColor: '#EF4444',
+                                          color: '#FFFFFF',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          fontWeight: 800,
+                                          fontSize: '11px',
+                                          flexShrink: 0,
+                                        }}
+                                      >
+                                        PDF
+                                      </div>
+                                      <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                                        <div
+                                          style={{
+                                            fontSize: '13px',
+                                            fontWeight: 700,
+                                            color: '#111827',
+                                            whiteSpace: 'nowrap',
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis',
+                                          }}
+                                          title={docPdfName}
+                                        >
+                                          {docPdfName}
+                                        </div>
+                                        <div style={{ fontSize: '11px', color: '#6B7280', marginTop: '2px' }}>
+                                          Quotation Document
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <a
+                                      href={docPdfUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      download
+                                      style={{
+                                        width: '32px',
+                                        height: '32px',
+                                        borderRadius: '50%',
+                                        backgroundColor: '#FFFFFF',
+                                        border: '1px solid #CBD5E1',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: '#07A96A',
+                                        textDecoration: 'none',
+                                        flexShrink: 0,
+                                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                                      }}
+                                      title="Download Quotation PDF"
+                                    >
+                                      <Download size={15} />
+                                    </a>
+                                  </div>
+                                )}
+
                                 {/* Message text */}
-                                {displayText && (
+                                {(displayTextClean || displayText) && (
                                   <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                                    {displayText}
+                                    {displayTextClean || displayText}
                                   </div>
                                 )}
 

@@ -79,7 +79,7 @@ export default function CampaignFilterDropdown({
           cursor: 'pointer',
           outline: 'none',
           boxShadow: isFiltered
-            ? '0 1px 3px rgba(246, 135, 19, 0.15)'
+            ? '0 1px 3px var(--company-brand-soft, rgba(246,135,19,0.15))'
             : '0 1px 2px rgba(0, 0, 0, 0.02)',
           transition: 'all 0.15s ease',
           whiteSpace: 'nowrap',

@@ -46,6 +46,215 @@ function formatDate(value) {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+export const AVAILABLE_MODULES = [
+  { id: 'dashboard', label: 'Dashboard', desc: 'KPI metrics, telemetry & charts' },
+  { id: 'leads', label: 'Leads', desc: 'Lead capture, ingestion & sources' },
+  { id: 'pipeline', label: 'Pipeline', desc: 'Kanban deals & stage funnel' },
+  { id: 'quotations', label: 'Quotations', desc: 'Quotations & pricing proposals' },
+  { id: 'feedbacks', label: 'Feedback Logs', desc: 'Sales rep feedback records' },
+  { id: 'automation', label: 'Automation', desc: 'Workflows & cadence rules' },
+  { id: 'whatsapp', label: 'WhatsApp API', desc: 'Official WhatsApp Cloud API & chat' },
+  { id: 'team', label: 'Team', desc: 'Staff & sales representative roster' },
+  { id: 'settings', label: 'Settings', desc: 'Company branding & configurations' },
+];
+
+function ModuleAccessSelector({ selectedModules = [], onChange, label = 'Module Access Permissions *' }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const toggleModule = (id) => {
+    if (selectedModules.includes(id)) {
+      onChange(selectedModules.filter((m) => m !== id));
+    } else {
+      onChange([...selectedModules, id]);
+    }
+  };
+
+  const selectAll = () => {
+    onChange(AVAILABLE_MODULES.map((m) => m.id));
+  };
+
+  const clearAll = () => {
+    onChange(['dashboard']);
+  };
+
+  return (
+    <div style={{ marginTop: '4px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+        <label className="sa-field-label" style={{ margin: 0, fontWeight: 700 }}>{label}</label>
+        <span style={{ fontSize: '11.5px', color: '#6B7280', fontWeight: 600 }}>
+          {selectedModules.length} of {AVAILABLE_MODULES.length} modules granted
+        </span>
+      </div>
+
+      <div style={{ position: 'relative' }}>
+        <div
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="sa-form-input"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            height: 'auto',
+            minHeight: '40px',
+            padding: '6px 12px',
+            backgroundColor: '#FFFFFF',
+            border: isOpen ? '1px solid #07A96A' : '1px solid #D0D5DD',
+            boxShadow: isOpen ? '0 0 0 3px rgba(7, 169, 106, 0.12)' : 'none',
+            userSelect: 'none',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', flex: 1, paddingRight: '8px' }}>
+            {selectedModules.length === 0 ? (
+              <span style={{ color: '#9CA3AF', fontSize: '13px' }}>Click to select accessible modules...</span>
+            ) : selectedModules.length === AVAILABLE_MODULES.length ? (
+              <span style={{ color: '#07A96A', fontWeight: 700, fontSize: '12.5px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <CheckCircle2 size={15} /> All 9 Modules Granted (Full Access)
+              </span>
+            ) : (
+              selectedModules.map((id) => {
+                const mod = AVAILABLE_MODULES.find((m) => m.id === id);
+                return (
+                  <span
+                    key={id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleModule(id);
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      backgroundColor: '#E8F8F0',
+                      color: '#07A96A',
+                      border: '1px solid #A7F3D0',
+                      borderRadius: '6px',
+                      padding: '2px 8px',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                    }}
+                    title="Click to remove"
+                  >
+                    {mod?.label || id}
+                    <X size={12} style={{ cursor: 'pointer' }} />
+                  </span>
+                );
+              })
+            )}
+          </div>
+          <ChevronDown
+            size={16}
+            style={{
+              color: '#6B7280',
+              flexShrink: 0,
+              transform: isOpen ? 'rotate(180deg)' : 'none',
+              transition: 'transform 0.2s ease',
+            }}
+          />
+        </div>
+
+        {isOpen && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 'calc(100% + 6px)',
+              left: 0,
+              right: 0,
+              zIndex: 120,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #E5E7EB',
+              borderRadius: '12px',
+              boxShadow: '0 12px 28px -4px rgba(16, 24, 40, 0.12), 0 4px 8px -2px rgba(16, 24, 40, 0.06)',
+              padding: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid #F3F4F6', marginBottom: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#374151' }}>
+                Select modules to show in Company Portal sidebar
+              </span>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={selectAll}
+                  style={{ background: 'none', border: 'none', color: '#07A96A', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                >
+                  Select All (9)
+                </button>
+                <span style={{ color: '#D1D5DB' }}>|</span>
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '8px', maxHeight: '250px', overflowY: 'auto' }}>
+              {AVAILABLE_MODULES.map((m) => {
+                const checked = selectedModules.includes(m.id);
+                return (
+                  <div
+                    key={m.id}
+                    onClick={() => toggleModule(m.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      backgroundColor: checked ? '#F0FDF4' : '#F9FAFB',
+                      border: checked ? '1px solid #A7F3D0' : '1px solid #E5E7EB',
+                      transition: 'all 0.15s ease',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => {}}
+                      style={{ marginTop: '2px', cursor: 'pointer', accentColor: '#07A96A' }}
+                    />
+                    <div>
+                      <div style={{ fontSize: '12.5px', fontWeight: checked ? 700 : 600, color: checked ? '#065F46' : '#374151' }}>
+                        {m.label}
+                      </div>
+                      <div style={{ fontSize: '10.5px', color: '#6B7280', marginTop: '1px' }}>
+                        {m.desc}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #F3F4F6', display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                style={{
+                  padding: '4px 14px',
+                  borderRadius: '6px',
+                  backgroundColor: '#07A96A',
+                  color: '#FFFFFF',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const emptyForm = {
   name: '',
   email: '',
@@ -60,6 +269,7 @@ const emptyForm = {
   admin_email: '',
   admin_password: '',
   notes: '',
+  allowed_modules: ['dashboard', 'leads', 'pipeline', 'quotations', 'feedbacks', 'automation', 'whatsapp', 'team', 'settings'],
 };
 
 export default function CompaniesPage() {
@@ -80,6 +290,7 @@ export default function CompaniesPage() {
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [showCurrentAdminPassword, setShowCurrentAdminPassword] = useState(false);
   const [showEditAdminPassword, setShowEditAdminPassword] = useState(false);
   const [impersonatingId, setImpersonatingId] = useState(null);
 
@@ -201,6 +412,18 @@ export default function CompaniesPage() {
 
   function openEditModal(company) {
     setEditingCompany(company);
+    let existingModules = null;
+    if (company.allowed_modules) {
+      try {
+        existingModules = typeof company.allowed_modules === 'string'
+          ? JSON.parse(company.allowed_modules)
+          : company.allowed_modules;
+      } catch (_) {}
+    }
+    if (!Array.isArray(existingModules)) {
+      existingModules = AVAILABLE_MODULES.map((m) => m.id);
+    }
+
     setEditForm({
       name: company.name || '',
       slug: company.slug || '',
@@ -208,6 +431,7 @@ export default function CompaniesPage() {
       phone: company.phone || '',
       admin_name: company.admin_name || '',
       admin_email: company.admin_email || '',
+      current_password: company.admin_password_plain || '',
       admin_password: '',
       industry: company.industry || '',
       city: company.city || '',
@@ -217,6 +441,7 @@ export default function CompaniesPage() {
       billing_cycle: company.billing_cycle || 'monthly',
       status: company.status || 'active',
       notes: company.notes || '',
+      allowed_modules: existingModules,
     });
     setEditError('');
   }
@@ -391,19 +616,25 @@ export default function CompaniesPage() {
           }}
         >
           {showForm ? <X size={16} /> : <Plus size={16} />}
-          <span>{showForm ? 'Close form' : '+ Create Company'}</span>
+          <span>{showForm ? 'Close form' : 'Create Company'}</span>
         </button>
       </div>
 
       {error && (
-        <div style={{ padding: '12px 16px', borderRadius: '12px', backgroundColor: '#FEECEC', color: '#DC2626', border: '1px solid #FECACA', fontSize: '13.5px', fontWeight: 600 }}>
-          {error}
+        <div style={{ padding: '12px 16px', borderRadius: '12px', backgroundColor: '#FEECEC', color: '#DC2626', border: '1px solid #FECACA', fontSize: '13.5px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <span>{error}</span>
+          <button type="button" onClick={() => setError('')} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: '#DC2626', display: 'flex', alignItems: 'center' }} title="Close">
+            <X size={16} />
+          </button>
         </div>
       )}
 
       {successMsg && (
-        <div style={{ padding: '12px 16px', borderRadius: '12px', backgroundColor: '#E8F7EE', color: '#16A34A', border: '1px solid #BBF7D0', fontSize: '13.5px', fontWeight: 600 }}>
-          {successMsg}
+        <div style={{ padding: '12px 16px', borderRadius: '12px', backgroundColor: '#E8F7EE', color: '#16A34A', border: '1px solid #BBF7D0', fontSize: '13.5px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <span>{successMsg}</span>
+          <button type="button" onClick={() => setSuccessMsg('')} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: '#16A34A', display: 'flex', alignItems: 'center' }} title="Close">
+            <X size={16} />
+          </button>
         </div>
       )}
 
@@ -546,6 +777,15 @@ export default function CompaniesPage() {
               </div>
             </div>
 
+            {/* Module Access Selector */}
+            <div style={{ marginBottom: '20px' }}>
+              <ModuleAccessSelector
+                selectedModules={form.allowed_modules || []}
+                onChange={(mods) => updateField('allowed_modules', mods)}
+                label="Company Portal Module Access *"
+              />
+            </div>
+
             <div style={{ marginBottom: '20px' }}>
               <label className="sa-field-label">Internal Operational Notes</label>
               <textarea
@@ -670,7 +910,7 @@ export default function CompaniesPage() {
                 <th style={{ padding: '12px 16px', minWidth: '120px' }}>PLAN</th>
                 <th style={{ padding: '12px 16px', minWidth: '90px' }}>CYCLE</th>
                 <th style={{ padding: '12px 16px', minWidth: '100px' }}>STATUS</th>
-                <th style={{ padding: '12px 16px', minWidth: '70px', textAlign: 'center' }}>SEATS</th>
+                <th style={{ padding: '12px 16px', minWidth: '100px', textAlign: 'center' }} title="Allocated Sales Representative Seats (Active Reps / Plan Quota)">SEATS (ACTIVE / PLAN)</th>
                 <th style={{ padding: '12px 16px', minWidth: '110px' }}>EXPIRY</th>
                 <th style={{ padding: '12px 16px', textAlign: 'right', minWidth: '220px' }}>ACTIONS</th>
               </tr>
@@ -797,9 +1037,12 @@ export default function CompaniesPage() {
                           </span>
                         </td>
 
-                        {/* Team Count */}
-                        <td style={{ padding: '12px 16px', textAlign: 'center', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                          {c.salesperson_count}
+                        {/* Seats: Active Reps / Plan Quota */}
+                        <td style={{ padding: '12px 16px', textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                          <span style={{ fontWeight: 800, color: '#111827' }}>{c.salesperson_count || 0}</span>
+                          <span style={{ color: '#6B7280', fontWeight: 600, fontSize: '12px' }}>
+                            {' '}/ {c.max_salespersons != null ? `${c.max_salespersons}` : (c.status === 'trial' ? '2 (Trial)' : '—')}
+                          </span>
                         </td>
 
                         {/* Subscription End */}
@@ -1310,13 +1553,50 @@ export default function CompaniesPage() {
                   <input type="email" value={editForm.admin_email} onChange={(e) => updateEditField('admin_email', e.target.value)} className="sa-form-input" />
                 </div>
                 <div>
-                  <label className="sa-field-label">New Password (leave blank to keep)</label>
+                  <label className="sa-field-label">Current Password</label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type={showCurrentAdminPassword ? 'text' : 'password'}
+                      value={editForm.current_password || editingCompany?.admin_password_plain || ''}
+                      placeholder="Not recorded yet (Enter in New Password to set)"
+                      readOnly
+                      className="sa-form-input"
+                      style={{ paddingRight: '38px', backgroundColor: '#F8FAFC', color: '#1F2937', fontWeight: 600, cursor: 'default' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentAdminPassword((s) => !s)}
+                      style={{
+                        position: 'absolute',
+                        right: '10px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: '#6B7280',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 0,
+                      }}
+                      title={showCurrentAdminPassword ? 'Hide current password' : 'View current password'}
+                    >
+                      {showCurrentAdminPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  <span style={{ fontSize: '11px', color: '#6B7280', marginTop: '3px', display: 'block' }}>
+                    Existing password currently active for the Company Admin.
+                  </span>
+                </div>
+                <div>
+                  <label className="sa-field-label">New Password</label>
                   <div style={{ position: 'relative' }}>
                     <input
                       type={showEditAdminPassword ? 'text' : 'password'}
                       value={editForm.admin_password}
                       onChange={(e) => updateEditField('admin_password', e.target.value)}
-                      placeholder="Leave empty to keep unchanged"
+                      placeholder="Leave empty to keep current password"
                       className="sa-form-input"
                       style={{ paddingRight: '38px' }}
                     />
@@ -1342,7 +1622,19 @@ export default function CompaniesPage() {
                       {showEditAdminPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
+                  <span style={{ fontSize: '11px', color: '#6B7280', marginTop: '3px', display: 'block' }}>
+                    Enter only if Superadmin wants to reset or change the password.
+                  </span>
                 </div>
+              </div>
+
+              {/* Module Access Selector for Edit Company */}
+              <div style={{ marginBottom: '20px' }}>
+                <ModuleAccessSelector
+                  selectedModules={editForm.allowed_modules || []}
+                  onChange={(mods) => updateEditField('allowed_modules', mods)}
+                  label="Company Portal Module Access"
+                />
               </div>
 
               <div style={{ marginBottom: '20px' }}>

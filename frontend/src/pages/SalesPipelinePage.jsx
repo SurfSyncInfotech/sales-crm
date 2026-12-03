@@ -7,6 +7,7 @@ import QuotationRequestModal from '../components/QuotationRequestModal';
 import WonDealModal from '../components/WonDealModal';
 import LostDealModal from '../components/LostDealModal';
 import WhatsAppChatModal from '../components/WhatsAppChatModal';
+import WhatsAppIcon from '../components/WhatsAppIcon';
 import StatusFeedbackModal from '../components/StatusFeedbackModal';
 import CampaignFilterDropdown from '../components/CampaignFilterDropdown';
 import {
@@ -34,6 +35,8 @@ import {
   Monitor,
   Ban,
   Target,
+  Globe,
+  ExternalLink,
 } from 'lucide-react';
 
 const STAGE_CONFIG = [
@@ -397,7 +400,7 @@ export default function SalesPipelinePage() {
       {/* Top Header Row */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#F68713', marginBottom: '4px', fontFamily: 'Manrope, sans-serif' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--company-brand-color, #F68713)', marginBottom: '4px', fontFamily: 'Manrope, sans-serif' }}>
             <span>Commercial Operations</span>
             <span style={{ color: '#D1D5DB' }}>/</span>
             <span>Inbound Pipeline</span>
@@ -882,12 +885,54 @@ export default function SalesPipelinePage() {
                               </span>
                             </div>
 
-                            {/* Demo Requirements Snippet or Link */}
-                            {lead.demo_notes && (
+                            {/* Demo Website Link & Delivery Badge or Requirement */}
+                            {lead.demo_link ? (
+                              <div style={{
+                                marginTop: '4px',
+                                padding: '6px 8px',
+                                backgroundColor: '#ECFDF5',
+                                border: '1px solid #A7F3D0',
+                                borderRadius: '6px',
+                                fontSize: '0.72rem',
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '3px' }}>
+                                  <span style={{ fontWeight: 800, color: '#047857', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <Globe size={11} /> Demo Delivered
+                                  </span>
+                                  <span style={{
+                                    fontSize: '0.62rem',
+                                    fontWeight: 700,
+                                    backgroundColor: lead.demo_channel === 'email' ? '#EFF6FF' : '#DCFCE7',
+                                    color: lead.demo_channel === 'email' ? '#1D4ED8' : '#15803D',
+                                    padding: '1px 5px',
+                                    borderRadius: '4px',
+                                  }}>
+                                    {lead.demo_channel ? lead.demo_channel.toUpperCase() : 'WHATSAPP'}
+                                  </span>
+                                </div>
+                                <a
+                                  href={lead.demo_link.startsWith('http') ? lead.demo_link : `https://${lead.demo_link}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  style={{
+                                    color: '#0284C7',
+                                    textDecoration: 'underline',
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '3px',
+                                    wordBreak: 'break-all',
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <span>Open Demo Link</span> <ExternalLink size={10} />
+                                </a>
+                              </div>
+                            ) : lead.demo_notes ? (
                               <div style={{ fontSize: '0.7rem', color: '#1D667C', backgroundColor: '#E8F6FA', padding: '3px 6px', borderRadius: '4px' }}>
                                 <strong>Demo:</strong> {lead.demo_notes.slice(0, 60)}{lead.demo_notes.length > 60 ? '…' : ''}
                               </div>
-                            )}
+                            ) : null}
 
                             {/* WhatsApp Reply Snippet */}
                             {lead.latest_wa_reply && (
@@ -937,7 +982,7 @@ export default function SalesPipelinePage() {
                                       style={{ width: '24px', height: '24px', borderRadius: '6px', backgroundColor: '#DCFCE7', color: '#16A34A', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                                       title="WhatsApp"
                                     >
-                                      <MessageSquare size={11} />
+                                      <WhatsAppIcon size={12} color="#16A34A" />
                                     </button>
                                   </>
                                 )}
@@ -1125,7 +1170,7 @@ export default function SalesPipelinePage() {
                           onClick={() => setActiveChatLead(lead)}
                           style={{ width: '26px', height: '26px', borderRadius: '6px', backgroundColor: '#DCFCE7', color: '#16A34A', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                         >
-                          <MessageSquare size={12} />
+                          <WhatsAppIcon size={13} color="#16A34A" />
                         </button>
                       </div>
                     </td>

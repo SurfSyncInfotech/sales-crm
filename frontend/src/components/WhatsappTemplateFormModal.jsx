@@ -935,7 +935,7 @@ export default function WhatsappTemplateFormModal({
                   style={{
                     padding: '8px 18px',
                     borderRadius: '6px',
-                    backgroundColor: '#F68713',
+                    backgroundColor: 'var(--company-brand-color, #F68713)',
                     color: '#FFFFFF',
                     fontSize: '13px',
                     fontWeight: 700,
@@ -1169,14 +1169,14 @@ export default function WhatsappTemplateFormModal({
                 style={{
                   padding: '9px 24px',
                   borderRadius: '6px',
-                  backgroundColor: '#F68713',
+                  backgroundColor: 'var(--company-brand-color, #F68713)',
                   color: '#FFFFFF',
                   fontWeight: 700,
                   fontSize: '13.5px',
                   border: 'none',
                   cursor: isSubmitting ? 'not-allowed' : 'pointer',
                   opacity: isSubmitting ? 0.7 : 1,
-                  boxShadow: '0 1px 2px rgba(246, 135, 19, 0.3)',
+                  boxShadow: '0 1px 2px var(--company-brand-border, rgba(246,135,19,0.3))',
                 }}
               >
                 {isSubmitting ? 'Saving…' : 'Save'}

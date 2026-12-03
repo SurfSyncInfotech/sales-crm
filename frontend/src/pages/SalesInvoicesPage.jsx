@@ -623,7 +623,7 @@ export default function SalesInvoicesPage() {
                             height: '34px',
                             padding: '0 14px',
                             borderRadius: '7px',
-                            backgroundColor: '#F68713',
+                            backgroundColor: 'var(--company-brand-color, #F68713)',
                             color: '#FFFFFF',
                             border: 'none',
                             fontSize: '12px',
@@ -720,7 +720,7 @@ export default function SalesInvoicesPage() {
                         height: '34px',
                         padding: '0 14px',
                         borderRadius: '7px',
-                        backgroundColor: '#F68713',
+                        backgroundColor: 'var(--company-brand-color, #F68713)',
                         color: '#FFFFFF',
                         border: 'none',
                         fontSize: '12px',
@@ -1396,12 +1396,12 @@ export default function SalesInvoicesPage() {
                     padding: '0 20px',
                     borderRadius: '8px',
                     border: 'none',
-                    backgroundColor: '#F68713',
+                    backgroundColor: 'var(--company-brand-color, #F68713)',
                     color: '#FFFFFF',
                     fontSize: '13px',
                     fontWeight: 700,
                     cursor: submitting ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 1px 3px rgba(246,135,19,0.3)',
+                    boxShadow: '0 1px 3px var(--company-brand-border, rgba(246,135,19,0.3))',
                   }}
                 >
                   {submitting ? 'Creating Invoice…' : 'Generate Tax Invoice'}

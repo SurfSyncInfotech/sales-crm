@@ -1,6 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { companyPortalApi, getBackendMediaUrl, applyBrandTheme } from '../api/client';
+import { subscribeLiveSync } from '../services/liveSyncService';
 import {
   CheckSquare,
   FileText,
@@ -21,6 +23,7 @@ import {
   ShieldCheck,
   Building2,
   Zap,
+  Receipt,
 } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import JarvisHUD from './JarvisHUD';
@@ -33,6 +36,7 @@ const titles = {
   '/pipeline': 'Sales Pipeline',
   '/tasks': 'Follow-Up Tasks',
   '/quotations': 'Quotations & Pricing',
+  '/invoices': 'Company Invoices & Billing',
   '/feedbacks': 'Sales Rep Feedback Logs',
   '/feedback': 'Sales Rep Feedback Logs',
   '/automation': 'Workflow Automation',
@@ -45,6 +49,7 @@ const titles = {
   '/company/pipeline': 'Sales Pipeline',
   '/company/tasks': 'Follow-Up Tasks',
   '/company/quotations': 'Quotations & Pricing',
+  '/company/invoices': 'Company Invoices & Billing',
   '/company/feedbacks': 'Sales Rep Feedback Logs',
   '/company/automation': 'Workflow Automation',
   '/company/whatsapp-api': 'Official WhatsApp API',
@@ -74,10 +79,46 @@ export default function CompanyLayout() {
   const location = useLocation();
   const { companySlug } = useParams();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [badges, setBadges] = useState({ leads: 0, pipeline: 0, quotations: 0, feedbacks: 0 });
+
+  const loadBadges = useCallback(async () => {
+    try {
+      const res = await companyPortalApi.sidebarBadges();
+      if (res) {
+        setBadges({
+          leads: Number(res.leads || 0),
+          pipeline: Number(res.pipeline || 0),
+          quotations: Number(res.quotations || 0),
+          feedbacks: Number(res.feedbacks || 0),
+        });
+      }
+    } catch {
+      // silent
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBadges();
+    const unsubscribe = subscribeLiveSync(loadBadges);
+    const interval = setInterval(loadBadges, 20000);
+    return () => {
+      unsubscribe?.();
+      clearInterval(interval);
+    };
+  }, [loadBadges]);
 
   // Active company slug (e.g. 'surfsync' or user's company slug)
   const slug = companySlug || user?.company?.slug || user?.company_slug || 'company';
   const basePath = `/${slug}`;
+
+  // Dynamic Company Branding
+  const brandColor = user?.company?.primary_color || '#F68713';
+  const brandLogo = getBackendMediaUrl(user?.company?.logo_url) || '/patronping-logo.png';
+  const companyTitle = user?.company?.name || 'Company Portal';
+
+  useEffect(() => {
+    applyBrandTheme(brandColor);
+  }, [brandColor]);
 
   // Seamless auto-redirect to user's real slug if URL slug doesn't match authenticated user's company slug
   useEffect(() => {
@@ -96,12 +137,55 @@ export default function CompanyLayout() {
     { to: `${basePath}/leads`, label: 'Leads', id: 'leads', icon: <Inbox size={18} /> },
     { to: `${basePath}/pipeline`, label: 'Pipeline', id: 'pipeline', icon: <KanbanSquare size={18} /> },
     { to: `${basePath}/quotations`, label: 'Quotations', id: 'quotations', icon: <FileText size={18} /> },
+    { to: `${basePath}/invoices`, label: 'Invoices', id: 'invoices', icon: <Receipt size={18} /> },
     { to: `${basePath}/feedbacks`, label: 'Feedback Logs', id: 'feedbacks', icon: <MessageSquareText size={18} /> },
     { to: `${basePath}/automation`, label: 'Automation', id: 'automation', icon: <Workflow size={18} /> },
     { to: `${basePath}/whatsapp-api`, label: 'WhatsApp API', id: 'whatsapp', icon: <MessageSquare size={18} /> },
     { to: `${basePath}/team`, label: 'Team', id: 'team', icon: <Users size={18} /> },
     { to: `${basePath}/settings`, label: 'Settings', id: 'settings', icon: <Settings size={18} /> },
   ], [basePath]);
+
+  // Company-level allowed modules (from Super Admin provision / settings)
+  const allowedCompanyModules = user?.company?.allowed_modules;
+
+  // Filter navigation links: only show allowed sections (clean, no lock icons)
+  const visibleLinks = useMemo(() => {
+    return links.filter((link) => {
+      // 1. Company-level restriction (if allowed_modules is configured)
+      if (Array.isArray(allowedCompanyModules) && allowedCompanyModules.length > 0) {
+        const allowedSet = new Set(allowedCompanyModules.map((m) => String(m).toLowerCase().replace(/[-_]/g, '')));
+        const normalizedId = link.id.toLowerCase().replace(/[-_]/g, '');
+        const isAllowedForCompany = allowedSet.has(normalizedId) ||
+          (normalizedId === 'whatsapp' && (allowedSet.has('whatsappapi') || allowedSet.has('waba'))) ||
+          (normalizedId === 'feedbacks' && (allowedSet.has('feedback') || allowedSet.has('feedbacklogs')));
+        if (!isAllowedForCompany) return false;
+      }
+
+      // 2. User-level permissions restriction (if salesperson or sub-user with limited perms)
+      if (user?.role === 'company_admin' && (!user?.permissions || user.permissions.length === 0)) return true;
+      const perms = Array.isArray(user?.permissions) ? user.permissions : [];
+      if (perms.length > 0) return perms.includes(link.id);
+      return true;
+    });
+  }, [links, allowedCompanyModules, user]);
+
+  // Route guard for direct URL navigation
+  const pathSegment = location.pathname.replace(new RegExp(`^/(${slug}|company)`), '').replace(/^\//, '').split('/')[0] || '';
+  const isCurrentSectionAllowed = useMemo(() => {
+    if (!Array.isArray(allowedCompanyModules) || allowedCompanyModules.length === 0) return true;
+    if (!pathSegment || pathSegment === 'dashboard') {
+      const allowedSet = new Set(allowedCompanyModules.map((m) => String(m).toLowerCase().replace(/[-_]/g, '')));
+      return allowedSet.has('dashboard') || allowedCompanyModules.length === 0;
+    }
+    const currentId = pathSegment === 'whatsapp-api' ? 'whatsapp' :
+      pathSegment === 'feedbacks' || pathSegment === 'feedback' ? 'feedbacks' :
+      pathSegment;
+    const allowedSet = new Set(allowedCompanyModules.map((m) => String(m).toLowerCase().replace(/[-_]/g, '')));
+    const normalized = currentId.toLowerCase().replace(/[-_]/g, '');
+    return allowedSet.has(normalized) ||
+      (normalized === 'whatsapp' && (allowedSet.has('whatsappapi') || allowedSet.has('waba'))) ||
+      (normalized === 'feedbacks' && (allowedSet.has('feedback') || allowedSet.has('feedbacklogs')));
+  }, [allowedCompanyModules, pathSegment]);
 
   // Page title resolution
   const subPath = location.pathname.replace(new RegExp(`^/(${slug}|company)`), '') || '';
@@ -125,7 +209,7 @@ export default function CompanyLayout() {
       <div style={{ backgroundColor: '#F6F7F9', minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: '2rem' }}>
         <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E6E9EE', maxWidth: '640px', width: '100%', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.05)' }}>
           <div style={{ backgroundColor: '#FFF3E6', borderBottom: '1px solid #FED7AA', padding: '1.5rem', textAlign: 'center' }}>
-            <div style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: '#F68713', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 0.75rem auto' }}>
+            <div style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: 'var(--company-brand-color, #F68713)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 0.75rem auto' }}>
               <AlertCircle size={22} />
             </div>
             <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: '800', color: '#B65807' }}>
@@ -211,7 +295,7 @@ export default function CompanyLayout() {
             inset: 0,
             backgroundColor: 'rgba(11, 15, 20, 0.65)',
             backdropFilter: 'blur(3px)',
-            zIndex: 49,
+            zIndex: 9998,
           }}
         />
       )}
@@ -231,17 +315,21 @@ export default function CompanyLayout() {
           borderRight: '1px solid #E6E9EE',
           boxSizing: 'border-box',
           padding: '1.25rem 1rem',
-          zIndex: 50,
+          zIndex: mobileMenuOpen ? 9999 : 50,
           transition: 'transform 0.25s ease-in-out',
         }}
         className={`company-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}
       >
         {/* Brand Logo & Mobile Close */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', paddingLeft: '0.25rem' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
             <img
-              src="/patronping-logo.png"
-              alt="PatronPing"
+              src={brandLogo}
+              alt={companyTitle}
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = '/patronping-logo.png';
+              }}
               style={{
                 height: '38px',
                 width: 'auto',
@@ -250,8 +338,8 @@ export default function CompanyLayout() {
                 display: 'block',
               }}
             />
-            <div style={{ fontSize: '0.70rem', color: '#000000', fontWeight: '800', letterSpacing: '0.08em', textTransform: 'uppercase', paddingLeft: '2px' }}>
-              Company Portal
+            <div style={{ fontSize: '0.70rem', color: '#000000', fontWeight: '800', letterSpacing: '0.08em', textTransform: 'uppercase', paddingLeft: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '170px' }}>
+              {companyTitle}
             </div>
           </div>
 
@@ -277,12 +365,7 @@ export default function CompanyLayout() {
           Operations
         </div>
         <nav style={{ display: 'flex', flexDirection: 'column', gap: '3px', flex: 1, overflowY: 'auto' }}>
-          {links.filter((link) => {
-            if (user?.role === 'company_admin' && (!user?.permissions || user.permissions.length === 0)) return true;
-            const perms = Array.isArray(user?.permissions) ? user.permissions : [];
-            if (perms.length > 0) return perms.includes(link.id);
-            return true;
-          }).map((link) => (
+          {visibleLinks.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
@@ -299,8 +382,8 @@ export default function CompanyLayout() {
                 fontSize: '0.86rem',
                 fontWeight: isActive ? '700' : '600',
                 textDecoration: 'none',
-                color: isActive ? '#C2410C' : '#475569',
-                backgroundColor: isActive ? '#FFF7ED' : 'transparent',
+                color: isActive ? brandColor : '#475569',
+                backgroundColor: isActive ? `${brandColor}15` : 'transparent',
                 transition: 'all 0.15s ease',
               })}
             >
@@ -314,14 +397,36 @@ export default function CompanyLayout() {
                         width: '4px',
                         height: '24px',
                         borderRadius: '0 4px 4px 0',
-                        backgroundColor: '#F68713',
+                        backgroundColor: brandColor,
                       }}
                     />
                   )}
-                  <span style={{ display: 'flex', alignItems: 'center', color: isActive ? '#EA580C' : '#64748B' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', color: isActive ? brandColor : '#64748B' }}>
                     {link.icon}
                   </span>
                   <span>{link.label}</span>
+                  {['leads', 'pipeline', 'quotations', 'feedbacks'].includes(link.id) && badges[link.id] > 0 && (
+                    <span
+                      style={{
+                        marginLeft: 'auto',
+                        minWidth: '20px',
+                        height: '20px',
+                        padding: '0 6px',
+                        borderRadius: '999px',
+                        backgroundColor: brandColor,
+                        color: '#FFFFFF',
+                        fontSize: '0.70rem',
+                        fontWeight: '800',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        lineHeight: 1,
+                        boxShadow: `0 1px 3px ${brandColor}40`,
+                      }}
+                    >
+                      {badges[link.id] > 99 ? '99+' : badges[link.id]}
+                    </span>
+                  )}
                 </>
               )}
             </NavLink>
@@ -507,7 +612,36 @@ export default function CompanyLayout() {
 
         {/* Workspace Body */}
         <main style={{ flex: 1, padding: '1.5rem 1.5rem 6.5rem 1.5rem', boxSizing: 'border-box' }} className="company-main-container">
-          <Outlet />
+          {isCurrentSectionAllowed ? (
+            <Outlet />
+          ) : (
+            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E6E9EE', padding: '3.5rem 2rem', textAlign: 'center', maxWidth: '520px', margin: '3rem auto', boxShadow: '0 4px 16px rgba(0,0,0,0.04)' }}>
+              <div style={{ width: '54px', height: '54px', borderRadius: '14px', backgroundColor: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
+                <AlertCircle size={28} />
+              </div>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: '#111827', margin: '0 0 0.5rem 0' }}>Section Not Subscribed</h3>
+              <p style={{ fontSize: '0.88rem', color: '#64748B', lineHeight: '1.6', margin: '0 0 1.75rem 0' }}>
+                This module has not been enabled for your company workspace. Please contact Super Admin to activate this module.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate(visibleLinks[0]?.to || basePath)}
+                style={{
+                  padding: '10px 24px',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--company-brand-color, #F68713)',
+                  color: '#FFFFFF',
+                  fontWeight: '700',
+                  fontSize: '0.88rem',
+                  border: 'none',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 6px rgba(246, 135, 19, 0.35)',
+                }}
+              >
+                Go to Accessible Workspace
+              </button>
+            </div>
+          )}
         </main>
 
         {/* Omnipresent J.A.R.V.I.S. Operations HUD */}
@@ -529,11 +663,13 @@ export default function CompanyLayout() {
             left: 0;
             top: 0;
             bottom: 0;
+            z-index: 9999 !important;
             transform: translateX(-100%);
             box-shadow: 4px 0 24px rgba(0,0,0,0.12);
           }
           .company-sidebar.mobile-open {
             transform: translateX(0) !important;
+            z-index: 9999 !important;
           }
           .company-mobile-toggle {
             display: inline-flex !important;
